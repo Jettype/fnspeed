@@ -7,390 +7,553 @@
 <meta name="theme-color" content="#0A0B0D">
 <title>fnspeed · 带宽压测</title>
 <style>
-/* ========== 主题令牌 ==========
-   深色为默认（工业仪表盘），浅色为覆盖层。
-   优先级：手动 data-theme > 系统 prefers-color-scheme。 */
+/* ============================================================================
+   1.6.2-beta · 视觉重构
+   设计语言：印刷仪表板（plate）+ 技术制图。四条硬规则：
+     1. 所有数字等宽（tabular-nums），字号只有 4 档：巨 / 大 / 中 / 微；
+     2. 颜色只有一种主张（琥珀），绿/红只用于状态语义，不做装饰；
+     3. 分隔靠 1px 发丝线，不靠卡片阴影；圆角一律 0；
+     4. 每个区块有编号与英文 kicker（01 / TELEMETRY），给页面阅读节奏。
+   ========================================================================== */
 :root{
-  color-scheme:dark;   /* 让原生 select / 滚动条 / 日期控件跟着走 */
-  --bg:#0A0B0D; --panel:#121417; --panel2:#171A1F; --panel3:#1C2026;
+  color-scheme:dark;
+  --bg:#08090B; --bg2:#0A0C0F;
+  --panel:#0D0F12; --panel2:#12151A; --panel3:#171B21;
   --line:rgba(255,255,255,.10); --line2:rgba(255,255,255,.055);
-  --fg:#F0EEE9; --dim:#B4BAC5; --dim2:#8A929E;
-  --fg-strong:#FFFFFF;      /* 主数字 */
-  --fg-body:#CDD1D8;        /* 次级正文 */
-  --fg-url:#D5D9DF;         /* 端点 URL */
-  --fg-amber-txt:#C7AC72;   /* 授权提示 */
-  --on-amber:#160E00;       /* 琥珀按钮上的字 */
-  --grid-l:rgba(255,255,255,.10); --grid-l2:rgba(255,255,255,.05);
-  --cursor:rgba(255,255,255,.28);
-  --bar-bg:rgba(255,255,255,.08);
-  --tip-bg:rgba(0,0,0,.88); --tip-fg:#F0EEE9;
-  --amber:#FFB224; --cyan:#4FB8C8; --ok:#5FBF7F; --bad:#E5534B; --warn:#D9A23C;
-  --chart-d:#FFB224; --chart-u:#4FB8C8;
-  --chart-dl:rgba(255,178,36,.66); --chart-ul:rgba(79,184,200,.66);
-  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
-  --disp:"Chakra Petch","Bahnschrift","DIN Alternate",system-ui,sans-serif;
-  --fs-xs:11px; --fs-s:12px; --fs-m:13px; --fs-l:15px;
+  --fg:#EDEAE4; --fg-strong:#FFFFFF; --dim:#A6ADB9; --dim2:#767E8C;
+  --fg-body:#C8CDD6; --fg-url:#CBD0D8; --fg-amber-txt:#CFB079;
+  --on-amber:#140C00;
+  --grid-l:rgba(255,255,255,.10); --grid-l2:rgba(255,255,255,.045);
+  --cursor:rgba(255,255,255,.30); --bar-bg:rgba(255,255,255,.08);
+  --tip-bg:rgba(0,0,0,.90); --tip-fg:#F0EEE9;
+  --amber:#FFB01F; --cyan:#56C7D6; --ok:#58C88A; --bad:#F0564A; --warn:#E0A23A;
+  --chart-d:#FFB01F; --chart-u:#56C7D6;
+  --chart-dl:rgba(255,176,31,.62); --chart-ul:rgba(86,199,214,.62);
+  /* 字体分三层：中文正文走系统黑体（各端最清晰），标签走等宽（技术感），
+     大数字走系统显示体 + tabular-nums（等宽但不靠等宽字族，比 DIN 耐看）。 */
+  --mono:ui-monospace,"Cascadia Mono","SF Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --disp:"HarmonyOS Sans SC","PingFang SC","Microsoft YaHei","Source Han Sans SC",
+         -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --num:"Helvetica Neue",Helvetica,"Segoe UI",-apple-system,BlinkMacSystemFont,
+        "PingFang SC",system-ui,sans-serif;
+  --pad:clamp(14px,2.2vw,26px);
+  --hud-h:64px;
 }
-/* 浅色：手动切换 */
 :root[data-theme="light"]{
   color-scheme:light;
-  --bg:#F2F3F6; --panel:#FFFFFF; --panel2:#F7F8FA; --panel3:#EDEFF3;
-  --line:rgba(15,20,28,.14); --line2:rgba(15,20,28,.07);
-  --fg:#12151A; --dim:#4C545F; --dim2:#636B77;
-  --fg-strong:#0B0D10;
-  --fg-body:#333A44;
-  --fg-url:#3A414B;
-  --fg-amber-txt:#7A6220;
+  --bg:#F2F0EA; --bg2:#EDEAE3;
+  --panel:#FBFAF6; --panel2:#F5F3ED; --panel3:#EBE8E0;
+  --line:rgba(24,22,18,.16); --line2:rgba(24,22,18,.08);
+  --fg:#16181C; --fg-strong:#0C0E11; --dim:#5D646E; --dim2:#828995;
+  --fg-body:#333940; --fg-url:#3A4048; --fg-amber-txt:#8A6212;
   --on-amber:#1A1200;
-  --grid-l:rgba(15,20,28,.15); --grid-l2:rgba(15,20,28,.07);
-  --cursor:rgba(15,20,28,.30);
-  --bar-bg:rgba(15,20,28,.10);
-  --tip-bg:rgba(255,255,255,.97); --tip-fg:#0B0D10;
-  --amber:#A35F00; --cyan:#0E6F7C; --ok:#1B7F49; --bad:#C0271F; --warn:#8A6000;
-  --on-amber:#FFFFFF;
-  --chart-d:#C97A00; --chart-u:#0E7C8B;
-  --chart-dl:#B87000; --chart-ul:#0E7280;
+  --grid-l:rgba(24,22,18,.14); --grid-l2:rgba(24,22,18,.06);
+  --cursor:rgba(0,0,0,.32); --bar-bg:rgba(24,22,18,.10);
+  --tip-bg:rgba(16,18,22,.94); --tip-fg:#F5F3ED;
+  --amber:#B96A00; --cyan:#0C7280; --ok:#1E7A47; --bad:#BE2F22; --warn:#93650A;
+  --chart-d:#B96A00; --chart-u:#0C7280;
+  --chart-dl:#A05C00; --chart-ul:#0A6773;
 }
-/* 浅色：跟随系统（未手动指定时） */
-@media (prefers-color-scheme: light){
-  :root:not([data-theme="dark"]){
-    color-scheme:light;
-    --bg:#F2F3F6; --panel:#FFFFFF; --panel2:#F7F8FA; --panel3:#EDEFF3;
-    --line:rgba(15,20,28,.14); --line2:rgba(15,20,28,.07);
-    --fg:#12151A; --dim:#4C545F; --dim2:#636B77;
-    --fg-strong:#0B0D10;
-    --fg-body:#333A44;
-    --fg-url:#3A414B;
-    --fg-amber-txt:#7A6220;
-    --on-amber:#1A1200;
-    --grid-l:rgba(15,20,28,.15); --grid-l2:rgba(15,20,28,.07);
-    --cursor:rgba(15,20,28,.30);
-    --bar-bg:rgba(15,20,28,.10);
-    --tip-bg:rgba(255,255,255,.97); --tip-fg:#0B0D10;
-    --amber:#A35F00; --cyan:#0E6F7C; --ok:#1B7F49; --bad:#C0271F; --warn:#8A6000;
-    --on-amber:#FFFFFF;
-    --chart-d:#C97A00; --chart-u:#0E7C8B;
-    --chart-dl:#B87000; --chart-ul:#0E7280;
-  }
-}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;max-width:100%;overflow-x:hidden}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
 body{
-  background:var(--bg); color:var(--fg); overflow-x:hidden;
-  font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
-  padding-bottom:0;
-  /* 底栏只在「配置区按钮滚出视口」时才出现，出现时补足留白 */
-  transition:padding-bottom .18s;
+  background:var(--bg); color:var(--fg);
+  font-family:var(--disp);
+  font-size:13.5px; line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  /* 制图纸：极淡点阵，只提供质感，不参与信息 */
+  background-image:radial-gradient(var(--grid-l2) .8px, transparent .8px);
+  background-size:22px 22px; background-position:-1px -1px;
 }
-/* 底栏留白只在窄屏生效。桌面端 .mbar 是 display:none（见下面的 min-width:1024px），
-   如果这条规则还作用于 body，底部就会多出 66px 没有任何东西填的背景 —— 一条黑边。
-   断点与 @media(min-width:1024px) 严格互补，移动端行为一字未改。 */
-@media(max-width:1023.98px){
-  body.show-mbar{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+h1,h2,h3,p{margin:0}
+button{font-family:inherit}
+.num,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+/* 读数类数字：系统显示体 + 等宽数字。不跟着拖选高亮 —— 整块蓝底会盖住读数，
+   截图时尤其难看；真需要复制的地方（URL、日志）单独放开。 */
+.big,.m-primary .mval,.pcell .v,.m-duo .mval,.m-strip .mval{
+  font-family:var(--num); font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1}
+.big,.m-primary .mval,.pcell .v,.badge,.hud-btn,.tbtn,.lbl,.mk,.kick,.sec-no,.sec-tt,
+.ticks,.caprow,.vg-scale,.ethea,.mbar,.pinTag,.lgb{user-select:none;-webkit-user-select:none}
+::selection{background:color-mix(in srgb, var(--amber) 26%, transparent); color:inherit}
+#urls .u,#ipBody,.hint,#diagList{user-select:text;-webkit-user-select:text}
+
+/* ---------- 顶部 HUD ---------- */
+.hud{
+  position:sticky; top:0; z-index:40;
+  display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:14px;
+  padding:0 var(--pad); height:var(--hud-h);
+  background:var(--bg); background:color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
 }
-.num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
-button,input,select,textarea{font:inherit;color:inherit}
+.hud-l{display:flex; align-items:center; gap:12px; min-width:0}
+.mark{position:relative; width:10px; height:10px; flex:none}
+.mark i{position:absolute; inset:0; background:var(--amber); border-radius:50%}
+.mark::after{content:""; position:absolute; inset:-5px; border:1px solid var(--amber);
+  border-radius:50%; opacity:.28; animation:ping 2.4s ease-out infinite}
+@keyframes ping{0%{transform:scale(.55);opacity:.5}70%{transform:scale(1);opacity:0}100%{opacity:0}}
+.wordmark{display:flex; align-items:baseline; gap:10px; min-width:0; white-space:nowrap; overflow:hidden}
+.wordmark b{font-weight:800; font-size:18px; letter-spacing:.18em; color:var(--fg-strong)}
+.wordmark b em{font-style:normal; color:var(--amber)}
+.wordmark .sub{font-family:var(--mono); font-size:10px; letter-spacing:.16em; color:var(--dim2);
+  text-transform:uppercase; overflow:hidden; text-overflow:ellipsis}
+.hud-c{display:flex; align-items:center; gap:10px; justify-content:center; min-width:0}
+.hud-r{display:flex; align-items:center; gap:8px; justify-content:flex-end}
 
-/* ---------- 顶栏 ---------- */
-.topbar{
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  padding:14px 14px 8px;max-width:1560px;margin:0 auto;width:100%
+/* 状态胶囊：方头、发丝边、状态色只放在左侧小方块上 */
+.badge{display:inline-flex; align-items:center; gap:8px; height:30px; padding:0 12px;
+  border:1px solid var(--line); background:var(--panel2);
+  font-family:var(--mono); font-size:11px; letter-spacing:.12em; text-transform:uppercase;
+  color:var(--dim); white-space:nowrap}
+.badge i{width:5px; height:5px; background:var(--dim2); flex:none}
+.badge b{font-weight:600; color:var(--dim)}
+.badge.live{border-color:rgba(255,176,31,.42); color:var(--amber)}
+.badge.live i{background:var(--amber); animation:blink 1.1s steps(2) infinite}
+.badge.live b{color:var(--amber)}
+@keyframes blink{50%{opacity:.25}}
+.badge.steady{border-color:rgba(88,200,138,.42)}
+.badge.steady i{background:var(--ok)} .badge.steady b{color:var(--ok)}
+.badge.done i{background:var(--dim2)}
+.pinTag{height:30px; padding:0 11px; border:1px solid rgba(86,199,214,.40); background:transparent;
+  color:var(--cyan); font-family:var(--mono); font-size:11px; letter-spacing:.08em; cursor:pointer;
+  max-width:34vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.pinTag:hover{background:rgba(86,199,214,.10)}
+.tbtn{width:34px; height:34px; display:grid; place-items:center; border:1px solid var(--line);
+  background:transparent; color:var(--dim); cursor:pointer}
+.tbtn:hover{color:var(--amber); border-color:var(--amber)}
+.tbtn svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.6;
+  stroke-linecap:round; stroke-linejoin:round}
+
+/* HUD 常驻主操作：测速时不用回头找侧栏 */
+.hud-btn{height:34px; padding:0 14px; border:1px solid var(--line); background:var(--panel2);
+  color:var(--fg); font-family:var(--mono); font-size:11.5px; letter-spacing:.11em;
+  text-transform:uppercase; cursor:pointer; white-space:nowrap; transition:.15s}
+.hud-btn:hover{border-color:var(--dim2); color:var(--fg-strong)}
+.hud-btn.primary{background:var(--amber); border-color:var(--amber); color:var(--on-amber);
+  font-weight:700; letter-spacing:.1em}
+.hud-btn.primary:hover{filter:brightness(1.08)}
+.hud-btn:disabled{opacity:.3; cursor:not-allowed; filter:none}
+.hud-btn.hot{border-color:var(--bad); color:var(--bad); background:rgba(240,86,74,.10)}
+
+/* ---------- 主框架 ---------- */
+.app{max-width:1720px; margin:0 auto; padding:var(--pad) var(--pad) 96px}
+/* 驾驶舱：左「读数 + 曲线」、右「总量 + 结论 + 链路」，一屏看全；端点表横跨底部 */
+.main{display:grid; grid-template-columns:minmax(0,1.62fr) minmax(340px,1fr); gap:14px}
+.col-main{display:flex; flex-direction:column; gap:14px; min-width:0}
+.col-side{display:flex; flex-direction:column; gap:14px; min-width:0}
+.src-sec{display:flex; flex-direction:column; min-height:0}
+/* 左列：仪表舱按内容定高（曲线不许被拉成方块），端点表吃掉剩余高度 */
+.col-main .hero{flex:0 0 auto; display:flex; flex-direction:column}
+.col-main .src-sec{flex:1 1 auto}
+.col-main .chartwrap{position:relative; height:clamp(200px,20vw,340px)}
+.col-main #chart{position:absolute; inset:0; width:100%; height:100%}
+
+/* 配置改成右侧抽屉：默认关闭，不再常驻吃掉 286px */
+.rail{
+  position:fixed; top:var(--hud-h); right:0; bottom:0; width:min(88vw,392px); z-index:46;
+  background:var(--panel); border-left:1px solid var(--line);
+  overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
+  transform:translateX(100%); transition:transform .3s cubic-bezier(.2,.7,.2,1);
 }
-.topR{display:flex;align-items:center;gap:8px;flex:none}
-.brand{display:flex;align-items:baseline;gap:0;font-family:var(--disp);
-  font-size:17px;font-weight:700;letter-spacing:.1em}
-.brand em{font-style:normal;color:var(--dim2);font-weight:600}
-.brand span{font-family:system-ui,sans-serif;font-size:12px;letter-spacing:.08em;
-  color:var(--dim);font-weight:400;margin-left:4px}
-.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;letter-spacing:.06em;
-  padding:4px 11px;border:1px solid var(--line);border-radius:20px;color:var(--dim);white-space:nowrap}
-.badge i{width:6px;height:6px;border-radius:50%;background:var(--dim2);transition:.2s}
-.badge b{font-weight:500}
-.badge.live{color:var(--amber);border-color:rgba(255,178,36,.44);background:rgba(255,178,36,.1)}
-.badge.live i{background:var(--amber);box-shadow:0 0 8px var(--amber);animation:pulse 1.6s ease-in-out infinite}
-.badge.steady{color:var(--ok);border-color:rgba(95,191,127,.44);background:rgba(95,191,127,.1)}
-.badge.steady i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
-.badge.done{color:var(--dim)}
-/* 主题切换：循环 自动 → 深 → 浅 */
-.tbtn{width:34px;height:34px;flex:none;display:grid;place-items:center;cursor:pointer;
-  background:var(--panel);border:1px solid var(--line);border-radius:20px;
-  color:var(--dim);transition:color .15s,border-color .15s}
-.tbtn:hover{color:var(--fg);border-color:var(--dim2)}
-.tbtn svg{width:16px;height:16px;display:block;fill:none;stroke:currentColor;
-  stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.tbtn[data-mode="auto"]{color:var(--dim2)}
-/* 定向测速：顶栏常驻「测速位置」标签，点一下滚回设置区 */
-.pinTag{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);
-  font-size:11.5px;letter-spacing:.04em;padding:5px 11px;border-radius:20px;cursor:pointer;
-  border:1px solid rgba(79,184,200,.42);background:rgba(79,184,200,.10);
-  color:var(--cyan);white-space:nowrap;transition:border-color .15s}
-.pinTag:hover{border-color:var(--cyan)}
-.pinTag[hidden]{display:none}
-.pinTag i{width:5px;height:5px;border-radius:50%;background:var(--cyan);flex:none}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
-
-/* ---------- 布局 ---------- */
-.app{display:flex;flex-direction:column;gap:10px;padding:0 10px 10px;
-  max-width:1560px;margin:0 auto;width:100%}
-.main{display:flex;flex-direction:column;gap:10px;min-width:0;order:1}
-.main>*{flex:0 0 auto}
-.rail{background:var(--panel);border:1px solid var(--line);padding:0;min-width:0;order:2}
-@media(min-width:1024px){
-  body{padding-bottom:0;height:100vh;display:flex;flex-direction:column;overflow:hidden}
-  .app{flex:1;min-height:0;display:grid;grid-template-columns:320px minmax(0,1fr);
-    gap:14px;padding:0 14px 14px;align-items:stretch}
-  .rail{order:0;overflow-y:auto;overscroll-behavior:contain}
-  .main{gap:12px}
-  .main{order:1;overflow-y:auto;overscroll-behavior:contain}
-  .topbar{padding:12px 14px 10px}
-  .mbar{display:none}
-}
-
-/* ---------- 读数窗 ---------- */
-.hero{position:relative;background:var(--panel);border:1px solid var(--line);
-  padding:13px 15px 15px;overflow:hidden}
-.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
-  background:radial-gradient(130% 90% at 85% -20%,rgba(255,178,36,.075),transparent 62%)}
-.corner{position:absolute;width:10px;height:10px;border:0 solid rgba(255,178,36,.5);pointer-events:none}
-.corner.tl{top:5px;left:5px;border-top-width:1px;border-left-width:1px}
-.corner.tr{top:5px;right:5px;border-top-width:1px;border-right-width:1px}
-.corner.bl{bottom:5px;left:5px;border-bottom-width:1px;border-left-width:1px}
-.corner.br{bottom:5px;right:5px;border-bottom-width:1px;border-right-width:1px}
-.eyebrow{font-family:var(--mono);font-size:11.5px;letter-spacing:.14em;color:var(--dim);
-  margin-bottom:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-.eyebrow .sep{opacity:.4}
-/* 收尾后大号读数是「本次平均」而不是实时值，必须标出来 */
-#heroAvgTag{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;
-  color:var(--amber);border:1px solid rgba(255,178,36,.42);background:rgba(255,178,36,.10);
-  padding:1px 6px;border-radius:2px;margin-left:2px}
-.big{display:flex;align-items:baseline;line-height:1;letter-spacing:-.025em;
-  font-size:56px;font-weight:700;color:var(--fg-strong)}
-@media(min-width:1024px){
-  .big{font-size:66px}
-  .big .dec{font-size:38px}
-  .big .u{font-size:12.5px;margin-top:13px}
-  .ticks{height:28px;margin-top:16px}
-}
-.big .dec{font-size:31px;color:var(--dim);margin-left:1px}
-.big .u{font-family:var(--mono);font-size:11.5px;font-weight:600;letter-spacing:.12em;
-  color:var(--dim);margin-left:8px;align-self:flex-start;margin-top:11px}
-.ticks{position:relative;height:24px;margin-top:14px;overflow:hidden;
-  background:repeating-linear-gradient(90deg,var(--grid-l) 0 2px,transparent 2px 6px)}
-.ticks i{position:absolute;inset:0;
-  background:linear-gradient(90deg,rgba(255,178,36,.28),var(--amber));
-  -webkit-mask-image:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 6px);
-  mask-image:repeating-linear-gradient(90deg,#000 0 2px,transparent 2px 6px);
-  clip-path:inset(0 100% 0 0);transition:clip-path .28s linear}
-.ticklbl{display:flex;justify-content:space-between;margin-top:6px;
-  font-size:11px;color:var(--dim2);letter-spacing:.04em}
-@media(max-width:700px){.ticklbl{display:none}}
-
-/* ---------- 指标格 ---------- */
-.grid6{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;
-  background:var(--line);border:1px solid var(--line)}
-.grid6>div{background:var(--panel2);padding:12px 5px 13px;text-align:center;min-width:0}
-.grid6 b{display:block;font-size:18px;font-weight:700;color:var(--fg-strong);
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
-.grid6 span{display:block;font-size:12.5px;color:var(--dim);margin-top:4px;
-  letter-spacing:.02em;white-space:nowrap}
-@media(min-width:1024px){
-  .grid6{grid-template-columns:repeat(6,1fr)}
-  .grid6 b{font-size:19px}
-  .grid6 span{font-size:13px}
-}
-
-/* ---------- 卡片 ---------- */
-.card{background:var(--panel);border:1px solid var(--line);padding:13px 14px 15px;min-width:0}
-.chd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:11px}
-.chd>span:first-child{font-family:var(--mono);font-size:12.5px;letter-spacing:.11em;
-  color:var(--fg);text-transform:uppercase;white-space:nowrap;font-weight:600}
-.chd .r{font-size:11.5px;color:var(--dim);text-align:right;min-width:0;
-  display:flex;align-items:center;gap:8px;justify-content:flex-end}
-.lg{display:inline-block;width:12px;height:0;border-top:2px solid;vertical-align:middle;
-  margin:0 4px 0 8px}
-.lg.d{border-color:var(--chart-d)} .lg.u{border-color:var(--chart-u);border-top-style:dashed}
-#chart{display:block;width:100%;height:180px;touch-action:pan-y}
-.tip{position:absolute;pointer-events:none;background:var(--tip-bg);color:var(--tip-fg);
-  border:1px solid var(--line);
-  padding:6px 9px;font-size:12px;opacity:0;transition:opacity .12s;white-space:nowrap;
-  z-index:6;border-radius:2px}
-.chartwrap{position:relative}
-@media(min-width:1024px){#chart{height:250px}}
-
-/* ---------- 结论 ---------- */
-.verdict{display:flex;gap:11px;align-items:flex-start;background:var(--panel);
-  border:1px solid var(--line);border-left:2px solid var(--dim2);padding:11px 13px;font-size:13.5px;line-height:1.55}
-.verdict .ic{flex:none;width:20px;height:20px;display:grid;place-items:center;font-size:12px;
-  font-weight:700;border:1px solid var(--line);color:var(--dim);border-radius:50%}
-.verdict .vt{min-width:0;color:var(--fg-body)}
-.verdict.ok{border-left-color:var(--ok)} .verdict.ok .ic{color:var(--ok);border-color:rgba(95,191,127,.4)}
-.verdict.local{border-left-color:var(--bad)} .verdict.local .ic{color:var(--bad);border-color:rgba(229,83,75,.4)}
-.verdict.link{border-left-color:var(--warn)} .verdict.link .ic{color:var(--warn);border-color:rgba(217,162,60,.4)}
-.verdict.target{border-left-color:var(--cyan)} .verdict.target .ic{color:var(--cyan);border-color:rgba(79,184,200,.4)}
-
-/* ---------- 链路四格 ---------- */
-.grid4{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);
-  border:1px solid var(--line2)}
-.grid4>div{background:var(--panel2);padding:11px 12px;min-width:0}
-.pcell .k{font-size:12px;color:var(--dim);letter-spacing:.03em;white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis}
-.pcell .v{font-size:18px;font-weight:700;color:var(--fg-strong);margin-top:4px}
-.pcell .s{font-size:11px;color:var(--dim2);margin-top:4px;white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis}
-.bar{height:3px;background:var(--bar-bg);margin-top:7px;overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--amber);transition:width .3s}
-.bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)}
-@media(min-width:1024px){.grid4{grid-template-columns:repeat(7,1fr)}}
-@media(min-width:1024px){
-  .grid5>div{text-align:left;padding:9px 14px 10px}
-  .grid5 b{font-size:15px}
-  .grid5 span{font-size:9.5px;margin-top:3px}
-}
-
-/* ---------- IP ---------- */
-.sw{position:relative;width:34px;height:19px;flex:none;cursor:pointer;display:block}
-.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
-.sw i{position:absolute;inset:0;background:var(--bar-bg);border:1px solid var(--line);
-  border-radius:20px;transition:.18s;pointer-events:none}
-.sw i::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;
-  border-radius:50%;background:var(--dim2);transition:.18s}
-.sw input:checked + i{background:rgba(255,178,36,.22);border-color:rgba(255,178,36,.52)}
-.sw input:checked + i::after{transform:translateX(15px);background:var(--amber);
-  box-shadow:0 0 8px rgba(255,178,36,.7)}
-.iprow{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--line2);
-  font-size:13px;flex-wrap:wrap}
-.iprow:first-child{border-top:0}
-.iprow .k{font-family:var(--mono);font-size:11px;letter-spacing:.05em;color:var(--dim2);
-  width:38px;flex:none}
-.iprow .v{font-size:13.5px;color:var(--fg-strong);font-weight:600;letter-spacing:-.01em}
-.iprow .tag{margin-left:2px;font-size:11px;color:var(--dim);border:1px solid var(--line);
-  padding:2px 7px;white-space:nowrap;max-width:74%;overflow:hidden;text-overflow:ellipsis}
-.iprow .sp{flex:1;min-width:8px;height:1px;margin:0 4px;
-  background:repeating-linear-gradient(90deg,var(--line) 0 3px,transparent 3px 6px)}
-.ipmeta{font-size:11px;color:var(--dim2);margin-top:7px;line-height:1.6;word-break:break-all}
-.iphide{font-size:12.5px;color:var(--dim2);padding:9px 0;font-style:normal}
-.ipacts{display:flex;align-items:center;gap:8px;margin-top:9px;flex-wrap:wrap}
-.empty{font-size:12.5px;color:var(--dim2);padding:7px 0}
-
-/* ---------- 自检 ---------- */
-.diaglist{display:flex;flex-direction:column;gap:7px;max-height:300px;overflow:auto}
-.diag{background:var(--panel2);border-left:2px solid var(--line);padding:8px 11px}
-.diag.ok{border-left-color:var(--ok)} .diag.mid{border-left-color:var(--warn)}
-.diag.bad{border-left-color:var(--bad)}
-.diag .top{display:flex;gap:8px;align-items:baseline;min-width:0}
-.diag .host{font-size:12.5px;font-weight:600;min-width:0;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap;color:var(--fg)}
-.diag .st{font-family:var(--mono);font-size:10.5px;color:var(--dim2);white-space:nowrap;flex:none}
-.diag .vd{font-size:11.5px;color:var(--dim);margin-top:4px;line-height:1.5}
-.diag .layers{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin-top:7px}
-.diag .ly{font-family:var(--mono);font-size:11px;color:var(--dim2);text-align:center;
-  padding:4px 1px;background:var(--line2);letter-spacing:.02em}
-.diag .ly.ok{color:var(--ok);background:rgba(95,191,127,.12)}
-.diag .ly.bad{color:var(--bad);background:rgba(229,83,75,.13)}
-
-/* ---------- 端点 ---------- */
-.urlrow{display:grid;grid-template-columns:8px 1fr auto;gap:10px;align-items:start;
-  padding:11px 0;border-top:1px solid var(--line2);font-size:13px}
-.urlrow:first-child{border-top:0}
-.dot{width:8px;height:8px;border-radius:50%;background:var(--dim2);margin-top:5px}
-.dot.ok{background:var(--ok)} .dot.expired{background:var(--warn)} .dot.invalid{background:var(--bad)}
-.dot.fail{background:var(--bad)}
-.urlrow .u{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-  color:var(--fg-url);font-family:var(--mono);font-size:12px}
-.urlrow .m{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap;text-align:right}
-.urlrow .hit{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin-top:5px;
-  display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.urlrow .hit b{color:var(--cyan);font-weight:600}
-.urlrow .hit .cdn{color:var(--dim2)}
-.urlrow .hit .pend{color:var(--dim2)}
-/* 定向行：正常是青色，没生效是琥珀 —— 一眼能分清「真打到了」和「只是选了」 */
-.urlrow .pin{font-family:var(--mono);font-size:11.5px;color:var(--cyan);margin-top:5px;
-  display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-.urlrow .pin b{color:var(--fg-body);font-weight:600}
-.urlrow .pin.bad{color:var(--warn)}
-.urlrow .pin .hop{color:var(--dim2)}
-.hitToggle{display:inline-flex;align-items:center;gap:5px;cursor:pointer;
-  font-size:12px;color:var(--dim);border:1px solid var(--line);border-radius:20px;
-  padding:3px 11px;white-space:nowrap;user-select:none;line-height:1.6}
-.hitToggle input{position:absolute;opacity:0;width:0;height:0}
-.hitToggle.on{color:var(--cyan);border-color:rgba(79,184,200,.52);background:rgba(79,184,200,.12)}
+.rail:not(.collapsed){transform:none; box-shadow:-32px 0 64px rgba(0,0,0,.55)}
+.scrim{position:fixed; inset:var(--hud-h) 0 0; z-index:45; background:rgba(0,0,0,.52);
+  backdrop-filter:blur(1px)}
+.scrim[hidden]{display:none}
 
 /* ---------- 配置栏 ---------- */
-.rhead{display:flex;align-items:center;justify-content:space-between;
-  padding:12px 14px;border-bottom:1px solid var(--line2)}
-.rhead span{font-family:var(--mono);font-size:11.5px;letter-spacing:.12em;color:var(--fg);
-  text-transform:uppercase;font-weight:600}
-.rhead button{background:none;border:0;color:var(--dim);font-size:12px;cursor:pointer;padding:3px}
-.rbody{padding:12px 14px 14px}
-.rail.collapsed .rbody{display:none}
-@media(min-width:1024px){.rail.collapsed .rbody{display:block}.rhead button{display:none}}
-.lbl{display:block;font-size:11px;letter-spacing:.08em;color:var(--dim);margin:13px 0 6px;
-  text-transform:uppercase;font-family:var(--mono);font-weight:600}
+.rhead{display:flex; align-items:center; justify-content:space-between; gap:8px;
+  padding:13px 14px; border-bottom:1px solid var(--line);
+  position:sticky; top:0; background:var(--panel); z-index:2}
+.rhead span{font-family:var(--mono); font-size:10px; letter-spacing:.18em; color:var(--dim);
+  text-transform:uppercase}
+.rhead span::before{content:"▚ "; color:var(--amber)}
+.rhead button{background:none; border:0; color:var(--dim2); font-size:11px; cursor:pointer;
+  font-family:var(--mono); letter-spacing:.06em}
+.rhead button:hover{color:var(--amber)}
+.rbody{padding:14px 14px 26px}
+.rhead button{color:var(--dim2); font-size:11px}
+.rhead button:hover{color:var(--amber)}
+
+.lbl{display:flex; align-items:center; gap:7px; font-family:var(--mono); font-size:9.5px;
+  letter-spacing:.16em; text-transform:uppercase; color:var(--dim2); margin:17px 0 7px}
+.lbl::before{content:""; width:14px; height:1px; background:var(--amber); flex:none}
 .lbl:first-child{margin-top:0}
 select,input[type=text],input[type=number],textarea{
-  width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--fg);
-  padding:0 11px;height:40px;font-size:14px;outline:none;border-radius:2px;
-  transition:border-color .15s;min-width:0}
-select{-webkit-appearance:none;appearance:none;padding-right:26px;
-  background-image:linear-gradient(45deg,transparent 50%,var(--dim) 50%),linear-gradient(135deg,var(--dim) 50%,transparent 50%);
-  background-position:calc(100% - 14px) 17px,calc(100% - 9px) 17px;
-  background-size:5px 5px;background-repeat:no-repeat}
-textarea{height:auto;padding:9px 11px;font-family:var(--mono);font-size:12px;
-  line-height:1.6;resize:vertical;min-height:64px}
-select:focus,input:focus,textarea:focus{border-color:rgba(255,178,36,.5)}
-.row3{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+  width:100%; background:var(--panel2); border:1px solid var(--line); color:var(--fg);
+  padding:0 10px; height:36px; font-size:13px; outline:none; border-radius:0;
+  font-family:var(--disp); transition:border-color .15s, background .15s; min-width:0}
+textarea{height:auto; padding:8px 10px; font-family:var(--mono); font-size:11.5px;
+  line-height:1.65; resize:vertical; min-height:60px}
+select:focus,input:focus,textarea:focus{border-color:var(--amber); background:var(--panel3)}
+select{-webkit-appearance:none; appearance:none; padding-right:24px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--dim2) 50%),
+                   linear-gradient(135deg,var(--dim2) 50%,transparent 50%);
+  background-position:calc(100% - 13px) 15px,calc(100% - 8px) 15px;
+  background-size:5px 5px; background-repeat:no-repeat}
+.row3{display:grid; grid-template-columns:repeat(3,1fr); gap:6px}
 .row3>div{min-width:0}
-.row3 input{text-align:center;font-family:var(--mono);padding:0 4px}
-.row3 span{display:block;text-align:center;font-size:11px;color:var(--dim2);margin-top:5px;
-  letter-spacing:.03em;white-space:nowrap}
-.seg{display:flex;border:1px solid var(--line);border-radius:2px;overflow:hidden}
-.seg button{flex:1;border:0;background:var(--panel2);color:var(--dim);height:38px;
-  font-size:13px;cursor:pointer;border-right:1px solid var(--line2);transition:.15s}
+.row3 input{text-align:center; font-family:var(--mono); padding:0 3px; font-size:12.5px}
+.row3 span{display:block; text-align:center; font-family:var(--mono); font-size:9px;
+  color:var(--dim2); margin-top:5px; letter-spacing:.06em; white-space:nowrap}
+.seg{display:grid; grid-auto-flow:column; border:1px solid var(--line); background:var(--panel2)}
+.seg button{border:0; border-right:1px solid var(--line2); background:transparent; color:var(--dim);
+  height:34px; font-size:12.5px; cursor:pointer; transition:.15s; letter-spacing:.02em}
 .seg button:last-child{border-right:0}
-.seg button[aria-pressed=true]{background:rgba(255,178,36,.15);color:var(--amber);font-weight:700}
-.auth{display:flex;gap:9px;align-items:flex-start;margin:13px 0 0;padding:10px 11px;
-  background:rgba(217,162,60,.07);border:1px solid rgba(217,162,60,.26);cursor:pointer}
-.auth input{width:17px;height:17px;margin:0;flex:none;accent-color:var(--amber);margin-top:1px}
-.auth span{font-size:11.5px;color:var(--fg-amber-txt);line-height:1.5;min-width:0}
-.btn{height:40px;padding:0 15px;border:1px solid var(--line);background:var(--panel2);
-  color:var(--fg);font-size:13.5px;letter-spacing:.04em;cursor:pointer;border-radius:2px;
-  transition:.15s;white-space:nowrap}
-.btn:hover{border-color:var(--dim2)}
-.btn:disabled{opacity:.35;cursor:not-allowed}
-/* 运行中的「开始」不该是一块脏色，退成中性描边 */
-.btn.primary:disabled{background:var(--panel2);border-color:var(--line);
-  color:var(--dim2);box-shadow:none;opacity:1}
-.btn.primary{background:var(--amber);border-color:var(--amber);color:var(--on-amber);font-weight:700;
-  font-family:var(--disp);letter-spacing:.1em;box-shadow:0 0 26px -10px rgba(255,178,36,.9)}
-.btn.primary:hover{filter:brightness(1.06)}
-.btn.danger{color:var(--bad);border-color:rgba(229,83,75,.4);background:transparent}
-.btn.danger:hover{background:rgba(229,83,75,.12);border-color:var(--bad)}
-.btn.hot{border-color:var(--amber);color:var(--amber);background:rgba(255,178,36,.1);font-weight:600}
-.btn.xs{height:33px;font-size:12px;padding:0 10px;flex:1 1 auto;letter-spacing:.01em}
-.acts{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}
-.acts .btn{height:46px;font-size:15px}
-.acts2{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
-.hint{font-size:11px;color:var(--dim2);margin-top:8px;line-height:1.6}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed=true]{background:var(--amber); color:var(--on-amber); font-weight:700}
+.seg3 button{font-size:12px; letter-spacing:0; padding:0 4px}
+#region[hidden]{display:none}
+#region{margin-top:7px}
+.auth{display:flex; gap:9px; align-items:flex-start; margin:16px 0 0; padding:10px;
+  background:transparent; border:1px dashed rgba(224,162,58,.42); cursor:pointer}
+.auth input{width:14px; height:14px; margin:2px 0 0; flex:none; accent-color:var(--amber)}
+.auth span{font-size:11px; color:var(--fg-amber-txt); line-height:1.55; min-width:0}
+.btn{height:36px; padding:0 14px; border:1px solid var(--line); background:var(--panel2);
+  color:var(--fg); font-size:12.5px; letter-spacing:.05em; cursor:pointer; border-radius:0;
+  transition:.15s; white-space:nowrap; font-family:var(--disp)}
+.btn:hover{border-color:var(--dim2); background:var(--panel3)}
+.btn:disabled{opacity:.32; cursor:not-allowed}
+.btn.primary{background:var(--amber); border-color:var(--amber); color:var(--on-amber);
+  font-weight:800; letter-spacing:.14em; box-shadow:inset 0 -2px 0 rgba(0,0,0,.18)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.primary:disabled{background:var(--panel2); border-color:var(--line); color:var(--dim2);
+  box-shadow:none; opacity:1}
+.btn.danger{color:var(--bad); border-color:rgba(240,86,74,.38); background:transparent}
+.btn.danger:hover{background:rgba(240,86,74,.10); border-color:var(--bad)}
+.btn.hot{border-color:var(--bad); color:var(--bad); background:rgba(240,86,74,.08)}
+.btn.xs{height:30px; font-size:11px; padding:0 9px; flex:1 1 auto; letter-spacing:.02em}
+.acts{display:grid; grid-template-columns:1.35fr 1fr; gap:6px; margin-top:16px}
+.acts .btn{height:44px; font-size:14px}
+.acts2{display:flex; flex-wrap:wrap; gap:6px; margin-top:7px}
+.hint{font-family:var(--mono); font-size:10.5px; color:var(--dim2); margin-top:7px;
+  line-height:1.65; letter-spacing:.01em}
 .hint.warn{color:var(--warn)}
 
-/* ---------- 手机底栏 ----------
-   与配置区那组「开始/停止」互斥：配置区按钮在视口内时整条底栏不出现，
-   滚出视口后才淡入，保证屏幕上任何时刻只有一个「开始」。 */
-.mbar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;gap:8px;
-  align-items:center;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-  background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+/* ---------- 区块通用：编号 + kicker + 发丝线 ---------- */
+.sec{border:1px solid var(--line); background:var(--panel); min-width:0; position:relative}
+.sec-hd{display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:11px 14px; border-bottom:1px solid var(--line2)}
+.sec-t{display:flex; align-items:baseline; gap:10px; min-width:0}
+.sec-no{font-family:var(--mono); font-size:9.5px; letter-spacing:.14em; color:var(--amber)}
+.sec-tt{font-family:var(--mono); font-size:10.5px; letter-spacing:.17em; text-transform:uppercase;
+  color:var(--fg); font-weight:600; white-space:nowrap}
+.sec-r{display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:10.5px;
+  color:var(--dim2); letter-spacing:.06em; min-width:0; white-space:nowrap; overflow:hidden}
+.sec-bd{padding:14px}
+
+/* ---------- 01 仪表舱 ---------- */
+.hero{
+  position:relative; overflow:hidden; border:1px solid var(--line); background:var(--panel);
+  background-image:
+    radial-gradient(120% 90% at 50% 118%, rgba(255,176,31,.10) 0%, transparent 62%),
+    radial-gradient(var(--grid-l2) .8px, transparent .8px);
+  background-size:auto, 22px 22px;
+  padding:14px 16px 0;
+}
+.hero .corner{position:absolute; width:10px; height:10px; border:0 solid var(--amber); opacity:.85}
+.hero .corner.tl{top:6px; left:6px; border-top-width:1px; border-left-width:1px}
+.hero .corner.tr{top:6px; right:6px; border-top-width:1px; border-right-width:1px}
+.hero .corner.bl{bottom:6px; left:6px; border-bottom-width:1px; border-left-width:1px}
+.hero .corner.br{bottom:6px; right:6px; border-bottom-width:1px; border-right-width:1px}
+.hero-hd{display:flex; align-items:center; gap:12px;
+  padding-bottom:8px; border-bottom:1px solid var(--line2)}
+.lgwrap{display:flex; gap:6px; margin-left:auto; flex:none}
+.kick{font-family:var(--mono); font-size:9.5px; letter-spacing:.18em; color:var(--dim2);
+  text-transform:uppercase; white-space:nowrap}
+.kick b{color:var(--amber); font-weight:600}
+.eyebrow{display:flex; align-items:center; gap:7px; font-family:var(--mono); font-size:10px;
+  letter-spacing:.10em; color:var(--dim); text-transform:uppercase; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; min-width:0; flex:0 1 auto}
+.eyebrow .sep{color:var(--dim2); opacity:.7}
+.eyebrow #heroMode{color:var(--cyan)}
+.eyebrow #heroAvgTag{color:var(--amber); font-size:9.5px; border:1px solid rgba(255,176,31,.4);
+  padding:1px 5px}
+
+.hero-bd{display:flex; align-items:flex-end; gap:18px; padding:16px 0 14px; min-width:0}
+.readout{display:flex; align-items:flex-end; gap:14px; min-width:0; overflow:hidden}
+.big{display:flex; align-items:baseline; gap:2px; line-height:.82; white-space:nowrap;
+  font-family:var(--disp); font-weight:800; letter-spacing:-.045em;
+  font-size:clamp(64px,10.4vw,156px); color:var(--fg-strong)}
+.big .dec{font-size:.42em; color:var(--dim); letter-spacing:-.02em; align-self:baseline}
+.big .u{font-family:var(--mono); font-size:12px; letter-spacing:.14em; color:var(--dim2);
+  font-weight:400; margin-left:8px; text-transform:uppercase; align-self:center}
+.readout-meta{display:flex; flex-direction:column; gap:3px; padding-bottom:12px;
+  min-width:0; flex:none; white-space:nowrap}
+.readout-meta .k{font-family:var(--mono); font-size:9px; letter-spacing:.16em; color:var(--dim2);
+  text-transform:uppercase}
+.readout-meta .v{font-family:var(--mono); font-size:11px; color:var(--dim); letter-spacing:.04em}
+
+/* 运行摘要：填掉读数右侧的空白，同时把「当前在怎么跑」摆在一屏内 */
+.hero-side{display:flex; margin-left:auto; align-self:flex-end; padding-bottom:10px; flex:none}
+.hs{display:flex; flex-direction:column; gap:2px; padding:0 18px;
+  border-left:1px solid var(--line2); text-align:right}
+.hs:first-child{border-left:0}
+.hs .k{font-family:var(--mono); font-size:9px; letter-spacing:.14em; color:var(--dim2);
+  text-transform:uppercase}
+.hs .v{font-family:var(--mono); font-size:10.5px; color:var(--dim2);
+  font-variant-numeric:tabular-nums; white-space:nowrap}
+.hs .v b{font-family:var(--num); font-size:19px; font-weight:700; color:var(--fg-strong);
+  letter-spacing:-.01em; margin-right:3px}
+@media(max-width:1080px){.hero-side{display:none}}
+
+/* 峰值占比：数字正下方一条细线，替代原来那条独立的刻度带 */
+.ticks{position:relative; height:5px; margin:0 -16px;
+  background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 9px)}
+.ticks i{position:absolute; inset:0; display:block; background:var(--amber);
+  opacity:.72; clip-path:inset(0 100% 0 0); transition:clip-path .45s cubic-bezier(.2,.7,.2,1)}
+
+/* 拐点 / 补偿：图内标注必然压曲线，移到图外单独一行 */
+.caprow{display:flex; align-items:center; gap:16px; padding:7px 0 6px;
+  font-family:var(--mono); font-size:9.5px; letter-spacing:.06em; color:var(--dim2)}
+.caprow span{display:inline-flex; align-items:center; gap:6px; white-space:nowrap}
+.caprow i{width:16px; height:0; border-top:1px dashed var(--chart-d); flex:none}
+.caprow .cap-f i{border-top-style:dotted; border-color:var(--bad)}
+.caprow b{color:var(--fg); font-weight:500; font-variant-numeric:tabular-nums}
+.caprow .cap-n{margin-left:auto; color:var(--dim2); opacity:.72}
+@media(max-width:760px){.caprow .cap-n{display:none}}
+
+/* ---------- 02 指标区：三档层级，不再是六个等宽格子 ---------- */
+.metrics{display:grid; grid-template-columns:1.15fr .9fr 1.55fr; border:1px solid var(--line);
+  background:var(--panel); min-width:0}
+.m-primary{padding:13px 16px; border-right:1px solid var(--line2); min-width:0;
+  display:flex; flex-direction:column; justify-content:center; gap:4px}
+.mk{font-family:var(--mono); font-size:9px; letter-spacing:.16em; color:var(--dim2);
+  text-transform:uppercase; white-space:nowrap}
+.m-primary .mval{font-family:var(--disp); font-size:clamp(26px,3.4vw,38px); font-weight:800;
+  letter-spacing:-.03em; color:var(--fg-strong); line-height:1.05; white-space:nowrap}
+.m-primary .ms{font-family:var(--mono); font-size:9.5px; color:var(--dim2); letter-spacing:.04em}
+.m-duo{display:grid; grid-template-rows:1fr 1fr; border-right:1px solid var(--line2)}
+.m-duo .mcell{padding:9px 14px; min-width:0; display:flex; align-items:baseline; gap:9px}
+.m-duo .mcell+.mcell{border-top:1px solid var(--line2)}
+.m-duo .mk{flex:none}
+.m-duo .mval{font-family:var(--mono); font-size:16px; font-weight:600; color:var(--fg);
+  margin-left:auto; letter-spacing:-.01em; white-space:nowrap}
+.m-strip{display:grid; grid-template-columns:repeat(3,1fr)}
+.m-strip .mcell{padding:13px 12px; min-width:0; display:flex; flex-direction:column; gap:3px}
+.m-strip .mcell+.mcell{border-left:1px solid var(--line2)}
+.m-strip .mval{font-family:var(--mono); font-size:19px; font-weight:600; color:var(--fg-strong);
+  letter-spacing:-.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mval{transition:color .55s}
+.mval.flash{color:var(--amber); transition:color 0s}
+/* 右列竖排：累计打头，下载/上传成对，峰值条收尾 */
+.col-side .metrics{grid-template-columns:1fr}
+.col-side .m-primary{border-right:0; border-bottom:1px solid var(--line2); padding:12px 14px}
+.col-side .m-duo{border-right:0; border-bottom:1px solid var(--line2);
+  grid-template-rows:auto; grid-template-columns:1fr 1fr}
+.col-side .m-duo .mcell+.mcell{border-top:0; border-left:1px solid var(--line2)}
+.col-side .m-primary .mval{font-size:clamp(28px,3.6vw,40px)}
+@media(max-width:900px){
+  .metrics{grid-template-columns:1fr}
+  .m-primary{border-right:0; border-bottom:1px solid var(--line2)}
+  .m-duo{border-right:0; border-bottom:1px solid var(--line2); grid-template-rows:auto;
+    grid-template-columns:1fr 1fr}
+  .m-duo .mcell+.mcell{border-top:0; border-left:1px solid var(--line2)}
+}
+
+/* ---------- 03 曲线（内嵌在仪表舱底部，读数与趋势同一张卡） ---------- */
+.chartwrap{position:relative}
+.hero .chartwrap{margin:0 -16px; border-top:1px solid var(--line2)}
+#chart{display:block; width:100%; height:clamp(210px,16.6vw,300px); touch-action:pan-y}
+.tip{position:absolute; pointer-events:none; background:var(--tip-bg); color:var(--tip-fg);
+  border:1px solid var(--line); padding:5px 8px; font-family:var(--mono); font-size:10.5px;
+  opacity:0; transition:opacity .12s; white-space:nowrap; z-index:6; letter-spacing:.02em}
+.lgb{display:inline-flex; align-items:center; gap:5px; font-family:var(--mono); font-size:10px;
+  color:var(--dim); background:transparent; border:1px solid var(--line);
+  padding:3px 7px; cursor:pointer; transition:.15s; letter-spacing:.06em}
+.lgb i{display:inline-block; width:11px; height:0; border-top:2px solid}
+.lgb.d i{border-color:var(--chart-d)} .lgb.u i{border-color:var(--chart-u); border-top-style:dashed}
+.lgb:hover{color:var(--fg); border-color:var(--dim2)}
+.lgb[aria-pressed="false"]{opacity:.34; border-style:dashed}
+
+/* ---------- 04 结论 ---------- */
+.verdict{display:grid; grid-template-columns:30px minmax(0,1fr); gap:12px; align-items:center;
+  border:1px solid var(--line); border-left:2px solid var(--dim2); background:var(--panel);
+  padding:11px 14px}
+.verdict .ic{width:30px; height:30px; display:grid; place-items:center; font-family:var(--mono);
+  font-size:12px; font-weight:700; border:1px solid var(--line); color:var(--dim)}
+.verdict .vt{font-size:13px; line-height:1.6; color:var(--fg-body); min-width:0}
+.verdict.ok{border-left-color:var(--ok)} .verdict.ok .ic{color:var(--ok); border-color:rgba(88,200,138,.45)}
+.verdict.local{border-left-color:var(--bad)} .verdict.local .ic{color:var(--bad); border-color:rgba(240,86,74,.45)}
+.verdict.link{border-left-color:var(--warn)} .verdict.link .ic{color:var(--warn); border-color:rgba(224,162,58,.45)}
+.verdict.target{border-left-color:var(--cyan)} .verdict.target .ic{color:var(--cyan); border-color:rgba(86,199,214,.45)}
+
+/* ---------- 05 链路与资源 ---------- */
+.grid4{display:grid; grid-template-columns:repeat(2,1fr)}
+.grid4>div{padding:12px 13px; min-width:0; border-top:1px solid var(--line2);
+  border-left:1px solid var(--line2)}
+.grid4>div:nth-child(1),.grid4>div:nth-child(2){border-top:0}
+.grid4>div:nth-child(odd){border-left:0}
+.pcell .k{font-family:var(--mono); font-size:9px; letter-spacing:.14em; color:var(--dim2);
+  text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.pcell .v{font-family:var(--mono); font-size:21px; font-weight:600; color:var(--fg-strong);
+  margin-top:3px; letter-spacing:-.02em; line-height:1.15}
+.pcell .s{font-family:var(--mono); font-size:9.5px; color:var(--dim2); margin-top:4px;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; letter-spacing:.02em}
+.bar{height:2px; background:var(--bar-bg); margin-top:8px; overflow:hidden}
+.bar i{display:block; height:100%; width:0; background:var(--amber); transition:width .35s}
+.bar i.warn{background:var(--warn)} .bar i.bad{background:var(--bad)}
+@media(min-width:760px){.grid4{grid-template-columns:repeat(4,1fr)}
+  .grid4>div:nth-child(3){border-top:0}
+  .grid4>div:nth-child(odd){border-left:1px solid var(--line2)}
+  .grid4>div:nth-child(1),.grid4>div:nth-child(5){border-left:0}}
+@media(min-width:1180px){.grid4{grid-template-columns:repeat(7,1fr)}
+  .grid4>div{border-top:0} .grid4>div:nth-child(1){border-left:0}
+  .grid4>div:nth-child(n+2){border-left:1px solid var(--line2)}}
+/* 右列只有 340–630px，链路格固定两列；第 7 格（BDP）跨列收尾 */
+.col-side .grid4{grid-template-columns:repeat(2,1fr)}
+.col-side .grid4>div{border-top:1px solid var(--line2); border-left:1px solid var(--line2)}
+.col-side .grid4>div:nth-child(1),.col-side .grid4>div:nth-child(2){border-top:0}
+.col-side .grid4>div:nth-child(odd){border-left:0}
+.col-side .grid4>div:nth-child(7){grid-column:1/-1; border-left:0;
+  display:flex; align-items:baseline; gap:12px; flex-wrap:wrap}
+.col-side .grid4>div:nth-child(7) .v{margin-top:0; margin-left:auto}
+
+/* ---------- 05 出口 / 命中 ---------- */
+/* 右列最后一张卡吃掉剩余高度，列底不出现无边框空洞 */
+#ipCard{display:flex; flex-direction:column; flex:1 1 auto}
+#ipCard .sec-bd{flex:1 1 auto; display:flex; flex-direction:column}
+#ipCard .ipacts{margin-top:auto}
+.sw{position:relative; width:32px; height:18px; flex:none; cursor:pointer; display:block}
+.sw input{position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer}
+.sw i{position:absolute; inset:0; background:var(--bar-bg); border:1px solid var(--line)}
+.sw i::after{content:""; position:absolute; top:2px; left:2px; width:12px; height:12px;
+  background:var(--dim2); transition:.18s}
+.sw input:checked+i{background:rgba(255,176,31,.18); border-color:rgba(255,176,31,.55)}
+.sw input:checked+i::after{transform:translateX(14px); background:var(--amber)}
+.iprow{display:flex; align-items:center; gap:9px; padding:8px 0; border-top:1px solid var(--line2);
+  font-size:12.5px; flex-wrap:wrap}
+.iprow:first-child{border-top:0; padding-top:0}
+.iprow .k{font-family:var(--mono); font-size:9px; letter-spacing:.14em; color:var(--dim2);
+  text-transform:uppercase; min-width:38px}
+.iprow .v{font-family:var(--mono); font-size:12.5px; color:var(--fg); letter-spacing:.02em}
+.iprow .sp{flex:1}
+.iprow .tag{font-family:var(--mono); font-size:10px; color:var(--cyan); letter-spacing:.04em;
+  border:1px solid rgba(86,199,214,.30); padding:1px 6px; white-space:nowrap}
+.ipmeta{font-family:var(--mono); font-size:10px; color:var(--dim2); margin-top:8px;
+  line-height:1.6; letter-spacing:.02em}
+.iphide{font-family:var(--mono); font-size:11px; color:var(--dim2); padding:10px 0; line-height:1.6}
+.ipacts{display:flex; align-items:center; gap:10px; margin-top:12px; padding-top:11px;
+  border-top:1px solid var(--line2); flex-wrap:wrap}
+.empty{font-family:var(--mono); font-size:11px; color:var(--dim2); padding:16px 0;
+  text-align:center; letter-spacing:.04em; line-height:1.7}
+
+/* ---------- 07 自检 ---------- */
+.diaglist{display:flex; flex-direction:column; gap:8px}
+.diag{border:1px solid var(--line2); border-left:2px solid var(--dim2); padding:9px 11px; min-width:0}
+.diag.ok{border-left-color:var(--ok)} .diag.mid{border-left-color:var(--warn)}
+.diag.bad{border-left-color:var(--bad)}
+.diag .top{display:flex; align-items:baseline; justify-content:space-between; gap:10px}
+.diag .host{font-family:var(--mono); font-size:11.5px; color:var(--fg); min-width:0;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.diag .st{font-family:var(--mono); font-size:9.5px; color:var(--dim2); letter-spacing:.08em}
+.diag .vd{font-size:11.5px; color:var(--dim); margin-top:3px; line-height:1.55}
+.diag .layers{display:flex; gap:5px; flex-wrap:wrap; margin-top:7px}
+.diag .ly{font-family:var(--mono); font-size:9px; letter-spacing:.08em; padding:2px 6px;
+  border:1px solid var(--line2); color:var(--dim2)}
+.diag .ly.ok{color:var(--ok); border-color:rgba(88,200,138,.32)}
+.diag .ly.bad{color:var(--bad); border-color:rgba(240,86,74,.32)}
+
+/* ---------- 08 端点 ---------- */
+.ethea{display:grid; grid-template-columns:8px minmax(0,1fr) 62px 92px; gap:10px;
+  padding:0 0 8px; border-bottom:1px solid var(--line2); margin-bottom:2px}
+.ethea span{font-family:var(--mono); font-size:8.5px; letter-spacing:.14em; color:var(--dim2);
+  text-transform:uppercase}
+.ethea span:nth-child(3),.ethea span:nth-child(4){text-align:right}
+.ethea .th-dot{width:8px}
+@media(max-width:620px){.ethea{display:none}}
+.urlrow{display:grid; grid-template-columns:8px minmax(0,1fr) 62px auto; gap:10px; align-items:start;
+  padding:10px 0; border-top:1px solid var(--line2); font-size:12.5px}
+@media(max-width:620px){.urlrow{grid-template-columns:8px minmax(0,1fr) auto}}
+.urlrow:first-of-type{border-top:0}
+.dot{width:6px; height:6px; background:var(--dim2); margin-top:6px}
+.dot.ok{background:var(--ok); box-shadow:0 0 0 3px rgba(88,200,138,.14)}
+.dot.expired{background:var(--warn)} .dot.invalid,.dot.fail{background:var(--bad)}
+.urlrow .u{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  color:var(--fg-url); font-family:var(--mono); font-size:11.5px; letter-spacing:.01em}
+.urlrow .m{font-family:var(--mono); font-size:11.5px; color:var(--dim); white-space:nowrap;
+  text-align:right; font-variant-numeric:tabular-nums}
+.urlrow .hit{font-family:var(--mono); font-size:10px; color:var(--dim2); margin-top:4px;
+  display:flex; gap:6px; flex-wrap:wrap; align-items:center; letter-spacing:.02em}
+.urlrow .hit b{color:var(--cyan); font-weight:500}
+.urlrow .hit .cdn{color:var(--dim2)}
+.urlrow .hit .pend{color:var(--dim2); opacity:.8}
+.urlrow .pin{font-family:var(--mono); font-size:10px; color:var(--cyan); margin-top:4px;
+  display:flex; gap:6px; flex-wrap:wrap; align-items:center; letter-spacing:.02em}
+.urlrow .pin b{color:var(--fg-body); font-weight:500}
+.urlrow .pin.bad{color:var(--warn)}
+.urlrow .pin .hop{color:var(--dim2)}
+.ebars{width:62px; height:14px; margin-top:3px; image-rendering:pixelated}
+@media(max-width:620px){.ebars{display:none}}
+.hitToggle{display:inline-flex; align-items:center; gap:5px; cursor:pointer;
+  font-family:var(--mono); font-size:10px; letter-spacing:.08em; color:var(--dim2);
+  border:1px solid var(--line); padding:2px 8px; white-space:nowrap; user-select:none;
+  text-transform:uppercase}
+.hitToggle input{position:absolute; opacity:0; width:0; height:0}
+.hitToggle.on{color:var(--cyan); border-color:rgba(86,199,214,.45); background:rgba(86,199,214,.08)}
+/* 端点表：限高内滚，表头留在卡内不动；全宽时两侧列给足宽度 */
+.src-sec #urls{flex:1 1 auto; min-height:96px; max-height:min(42vh,420px); overflow:auto;
+  overscroll-behavior:contain; scrollbar-width:thin}
+.src-sec .sec-bd{display:flex; flex-direction:column; min-height:0}
+.src-sec .urlrow{grid-template-columns:8px minmax(0,1fr) 74px 116px}
+@media(max-width:620px){.src-sec .urlrow{grid-template-columns:8px minmax(0,1fr) auto}}
+
+/* ---------- 移动底栏 ---------- */
+.mbar{position:fixed; left:0; right:0; bottom:0; z-index:30; display:flex; gap:8px;
+  align-items:center; padding:9px 12px calc(9px + env(safe-area-inset-bottom));
+  background:var(--bg); background:color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
   border-top:1px solid var(--line);
-  opacity:0;visibility:hidden;transform:translateY(100%);
-  transition:opacity .18s ease,transform .18s ease,visibility .18s}
-body.show-mbar .mbar{opacity:1;visibility:visible;transform:none}
-.mbar select{flex:1;height:42px;font-size:13px}
-.mbar .btn{height:42px;padding:0 16px;font-size:14px}
-.mbar .btn.primary{min-width:86px}
+  opacity:0; visibility:hidden; transform:translateY(100%);
+  transition:opacity .18s ease, transform .18s ease, visibility .18s}
+body.show-mbar .mbar{opacity:1; visibility:visible; transform:none}
+.mbar select{flex:1; height:40px; font-size:12.5px}
+.mbar .btn{height:40px; padding:0 15px; font-size:13px}
+.mbar .btn.primary{min-width:84px}
 @media(min-width:1024px){.mbar{display:none}}
-/* 底栏在浅色下需要一点阴影才浮得起来 */
-:root[data-theme="light"] .mbar,html:not([data-theme="dark"]) .mbar{box-shadow:0 -6px 24px -12px rgba(15,20,28,.28)}
-@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) .mbar{box-shadow:none}}
+
+/* ---------- 宽屏常驻：配置与主区并排，不再遮挡内容；窄屏仍是抽屉 ---------- */
+@media(min-width:1440px){
+  .app{display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; align-items:start}
+  body:not(.rail-open) .app{grid-template-columns:minmax(0,1fr)}
+  .rail{position:sticky; top:calc(var(--hud-h) + 14px); right:auto; bottom:auto;
+    grid-column:2; grid-row:1; width:auto;
+    max-height:calc(100vh - var(--hud-h) - 28px); overflow:auto; scrollbar-width:thin;
+    transform:none; border:1px solid var(--line); box-shadow:none; z-index:2}
+  .rail.collapsed{display:none}
+  .scrim{display:none}
+}
+
+/* ---------- 平板 / 手机：退回单列，配置仍走抽屉 ---------- */
+@media(max-width:1023px){
+  .main{grid-template-columns:minmax(0,1fr)}
+  .src-sec{grid-column:1}
+  .rail{top:var(--hud-h)}
+  .scrim{inset:var(--hud-h) 0 0}
+  /* 手机/平板保留状态胶囊：它是最重要的「现在在干什么」；主操作交给底栏 */
+  .hud{grid-template-columns:1fr auto auto; height:var(--hud-h); gap:8px}
+  .hud-c{order:2}
+  .hud-c .pinTag{display:none}
+  #btnStartH,#btnStopH{display:none}
+  .hud-r{order:3}
+}
+@media(max-width:620px){
+  /* 窄屏：刻度与时间折到第二行，避免把页面撑出横向滚动 */
+  .hero-hd{flex-wrap:wrap; row-gap:7px}
+  .eyebrow{order:3; width:100%}
+}
+@media(max-width:520px){
+  .big{font-size:clamp(54px,15vw,72px)}
+  .readout{gap:8px}
+  .sec-bd{padding:12px}
+  .hero .chartwrap{margin:0 -12px}
+  .ticks{margin:0 -12px}
+  .wordmark .sub{display:none}
+  .hud{gap:8px}
+}
+@media(prefers-reduced-motion:reduce){
+  *{animation:none !important; transition:none !important}
+}
 </style>
 <script>
 /* 首帧前定主题，避免深→浅闪一下 */
@@ -404,12 +567,19 @@ body.show-mbar .mbar{opacity:1;visibility:visible;transform:none}
 </script>
 </head>
 <body>
-
-<header class="topbar">
-  <div class="brand">FNS<em>PEED</em><span>带宽压测</span></div>
-  <div class="topR">
+<header class="hud">
+  <div class="hud-l">
+    <span class="mark"><i></i></span>
+    <h1 class="wordmark"><b>FNS<em>PEED</em></b><span class="sub">带宽压测 / bandwidth probe</span></h1>
+  </div>
+  <div class="hud-c">
     <button class="pinTag" id="pinTag" hidden title="点此修改测速位置"></button>
     <div class="badge" id="phaseBadge"><i></i><b id="phaseTxt">空闲</b></div>
+    <button class="hud-btn primary" id="btnStartH">开始压测</button>
+    <button class="hud-btn" id="btnStopH" disabled>停止</button>
+  </div>
+  <div class="hud-r">
+    <button class="hud-btn" id="btnSetup" title="打开配置（源、位置、参数）">配置</button>
     <button class="tbtn" id="themeBtn" data-mode="auto" title="主题：跟随系统" aria-label="切换主题"></button>
   </div>
 </header>
@@ -418,48 +588,113 @@ body.show-mbar .mbar{opacity:1;visibility:visible;transform:none}
 
   <main class="main">
 
-    <section class="hero">
+  <div class="col-main">
+
+    <!-- 01 仪表舱 -->
+    <section class="hero" id="hero">
       <span class="corner tl"></span><span class="corner tr"></span>
       <span class="corner bl"></span><span class="corner br"></span>
-      <div class="eyebrow">
-        <span id="heroMode">DOWNLINK</span><span class="sep">·</span>
-        <span class="num" id="heroTime">00:00</span><span class="sep">/</span>
-        <span class="num" id="heroTotal">01:00</span><span class="sep" id="heroUpSep" hidden>·</span>
-        <span class="num" id="heroUp" hidden></span>
-        <span id="heroAvgTag" hidden>本次平均</span>
+
+      <div class="hero-hd">
+        <span class="kick"><b>01</b> / TELEMETRY</span>
+        <div class="lgwrap">
+          <button class="lgb d" id="lgD" aria-pressed="true" type="button" title="点按隐藏/显示下行"><i></i>下行</button>
+          <button class="lgb u" id="lgU" aria-pressed="true" type="button" title="点按隐藏/显示上行"><i></i>上行</button>
+        </div>
+        <div class="eyebrow">
+          <span id="heroMode">DOWNLINK</span><span class="sep">·</span>
+          <span class="num" id="heroTime">00:00</span><span class="sep">/</span>
+          <span class="num" id="heroTotal">01:00</span><span class="sep" id="heroUpSep" hidden>·</span>
+          <span class="num" id="heroUp" hidden></span>
+          <span id="heroAvgTag" hidden>本次平均</span>
+        </div>
       </div>
-      <div class="big num"><span id="rateD">0</span><span class="dec" id="rateDdec"></span><span class="u" id="unitD">Mbps</span></div>
+
+      <div class="hero-bd">
+        <div class="readout">
+          <div class="big num"><span id="rateD">0</span><span class="dec" id="rateDdec"></span><span class="u" id="unitD">Mbps</span></div>
+        </div>
+        <div class="readout-meta">
+          <span class="k">live rate</span>
+          <span class="v">1s window</span>
+        </div>
+        <div class="hero-side">
+          <div class="hs"><span class="k">并发</span><span class="v"><b id="mStreams">0</b> 流</span></div>
+          <div class="hs"><span class="k">源</span><span class="v"><b id="mSources">0</b> 条</span></div>
+          <div class="hs"><span class="k">补偿</span><span class="v"><b id="mComp">0</b> 次</span></div>
+        </div>
+      </div>
+
       <div class="ticks"><i id="tickFill"></i></div>
-      <div class="ticklbl num"><span>0</span><span>25</span><span>50</span><span>75</span><span>100%</span></div>
-    </section>
 
-    <div class="grid6">
-      <div><b class="num" id="gTotal">—</b><span>累计流量</span></div>
-      <div><b class="num" id="gDown">—</b><span>已下载</span></div>
-      <div><b class="num" id="gUp">—</b><span>已上传</span></div>
-      <div><b class="num" id="gPeak">—</b><span>峰值</span></div>
-      <div><b class="num" id="gSteady">—</b><span>稳定</span></div>
-      <div><b class="num" id="gAvg">—</b><span>平均</span></div>
-    </div>
-
-    <section class="card">
-      <div class="chd">
-        <span>实时曲线</span>
-        <span class="r"><i class="lg d"></i>下行<i class="lg u"></i>上行</span>
+      <div class="caprow" id="capRow" hidden>
+        <span class="cap-d"><i></i>拐点 <b id="capVal">—</b></span>
+        <span class="cap-f"><i></i>补偿 <b id="flrVal">—</b></span>
+        <span class="cap-n">跌破补偿线即触发加流</span>
       </div>
+
       <div class="chartwrap">
         <canvas id="chart"></canvas>
         <div class="tip" id="tip"></div>
       </div>
     </section>
 
-    <div class="verdict idle" id="verdict">
-      <div class="ic" id="verdictIc">·</div>
-      <div class="vt" id="verdictTxt">尚未运行。选好源点开始。</div>
+    <!-- 07 端点 -->
+    <section class="sec src-sec">
+      <div class="sec-hd">
+        <div class="sec-t"><span class="sec-no">07</span><span class="sec-tt">sources</span></div>
+        <div class="sec-r">
+          <label class="hitToggle" id="hitSw" title="逐条显示每个源实际连到的 IP 与 CDN">
+            <input type="checkbox" id="showHit"><span>命中</span>
+          </label>
+          <span id="urlTag">尚未运行</span>
+        </div>
+      </div>
+      <div class="sec-bd">
+        <div class="ethea" aria-hidden="true">
+          <span class="th-dot"></span><span>源 / path</span><span>近 30 帧</span><span>流量</span>
+        </div>
+        <div id="urls"><div class="empty">尚未运行</div></div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="col-side">
+
+    <!-- 02 总量：三档层级 -->
+    <div class="metrics">
+      <div class="m-primary">
+        <span class="mk">02 / total volume</span>
+        <b class="mval num" id="gTotal">—</b>
+        <span class="ms">本次运行累计</span>
+      </div>
+      <div class="m-duo">
+        <div class="mcell"><span class="mk">已下载</span><b class="mval num" id="gDown">—</b></div>
+        <div class="mcell"><span class="mk">已上传</span><b class="mval num" id="gUp">—</b></div>
+      </div>
+      <div class="m-strip">
+        <div class="mcell"><span class="mk">峰值</span><b class="mval num" id="gPeak">—</b></div>
+        <div class="mcell"><span class="mk">稳定</span><b class="mval num" id="gSteady">—</b></div>
+        <div class="mcell"><span class="mk">平均</span><b class="mval num" id="gAvg">—</b></div>
+      </div>
     </div>
 
-    <section class="card">
-      <div class="chd"><span>链路与资源</span><span class="r" id="probeTag">—</span></div>
+    <!-- 03 结论 -->
+    <div class="verdict idle" id="verdict">
+      <div class="ic" id="verdictIc">·</div>
+      <div>
+        <span class="kick"><b>03</b> / diagnosis</span>
+        <div class="vt" id="verdictTxt">尚未运行。选好源点开始。</div>
+      </div>
+    </div>
+
+    <!-- 04 链路与资源 -->
+    <section class="sec">
+      <div class="sec-hd">
+        <div class="sec-t"><span class="sec-no">04</span><span class="sec-tt">link health</span></div>
+        <div class="sec-r" id="probeTag">—</div>
+      </div>
       <div class="grid4">
         <div class="pcell"><div class="k">目标 RTT</div><div class="v num" id="pingT">—</div><div class="s" id="pingTSub">—</div></div>
         <div class="pcell"><div class="k">网关 RTT</div><div class="v num" id="pingG">—</div><div class="s" id="pingGSub">—</div></div>
@@ -471,47 +706,50 @@ body.show-mbar .mbar{opacity:1;visibility:visible;transform:none}
       </div>
     </section>
 
-    <section class="card" id="ipCard">
-      <div class="chd">
-        <span>出口 / 命中</span>
-        <label class="sw" title="关掉后服务端不再探测，截图不留痕">
-          <input type="checkbox" id="showIP" checked><i></i>
-        </label>
-      </div>
-      <div id="ipBody"><div class="empty">点下方「探测」看当前出口与命中节点</div></div>
-      <div class="ipacts">
-        <button class="btn xs" id="btnIP" style="flex:0 0 auto">探测</button>
-        <span class="hint" id="ipHint" style="margin:0">IP 只在内存，不落盘不进日志</span>
-      </div>
-    </section>
-
-    <section class="card" id="diagCard" hidden>
-      <div class="chd"><span>网络自检</span><span class="r" id="diagTag"></span></div>
-      <div class="ipmeta" id="diagEnv" style="margin:0 0 9px"></div>
-      <div class="diaglist" id="diagList"></div>
-      <div class="hint" id="diagHint"></div>
-    </section>
-
-    <section class="card">
-      <div class="chd">
-        <span>端点状态</span>
-        <span class="r">
-          <label class="hitToggle" id="hitSw" title="逐条显示每个源实际连到的 IP 与 CDN">
-            <input type="checkbox" id="showHit"><span>命中</span>
+    <!-- 05 出口 / 命中 -->
+    <section class="sec" id="ipCard">
+      <div class="sec-hd">
+        <div class="sec-t"><span class="sec-no">05</span><span class="sec-tt">exit / hit</span></div>
+        <div class="sec-r">
+          <label class="sw" title="关掉后服务端不再探测，截图不留痕">
+            <input type="checkbox" id="showIP" checked><i></i>
           </label>
-          <span id="urlTag">尚未运行</span>
-        </span>
+        </div>
       </div>
-      <div id="urls"><div class="empty">尚未运行</div></div>
+      <div class="sec-bd">
+        <div id="ipBody"><div class="empty">点下方「探测」看当前出口与命中节点</div></div>
+        <div class="ipacts">
+          <button class="btn xs" id="btnIP" style="flex:0 0 auto">探测</button>
+          <span class="hint" id="ipHint" style="margin:0">IP 只在内存，不落盘不进日志</span>
+        </div>
+      </div>
     </section>
+
+    <!-- 06 自检 -->
+    <section class="sec" id="diagCard" hidden>
+      <div class="sec-hd">
+        <div class="sec-t"><span class="sec-no">06</span><span class="sec-tt">self test</span></div>
+        <div class="sec-r" id="diagTag"></div>
+      </div>
+      <div class="sec-bd">
+        <div class="ipmeta" id="diagEnv" style="margin:0 0 9px"></div>
+        <div class="diaglist" id="diagList"></div>
+        <div class="hint" id="diagHint"></div>
+      </div>
+    </section>
+
+  </div>
+
 
   </main>
 
-  <aside class="rail" id="rail">
+  <div class="scrim" id="scrim" hidden></div>
+
+  <aside class="rail collapsed" id="rail">
 
     <div class="rhead">
-      <span>配置</span>
-      <button id="btnFold">收起</button>
+      <span>配置 / setup</span>
+      <button id="btnFold" title="关闭配置">关闭 ✕</button>
     </div>
 
     <div class="rbody" id="rbody">
@@ -548,18 +786,16 @@ body.show-mbar .mbar{opacity:1;visibility:visible;transform:none}
       </div>
       <div class="hint" id="durHint">并发为上限，只在范围内爬坡。换源不动这三项。</div>
 
-      <label class="lbl">测速位置</label>
-      <select id="region" title="选定后用 ECS 让 CDN 交出该地节点，再强制拨号过去">
-        <option value="">就近（自动，跟随本机 DNS）</option>
-      </select>
-      <div class="hint" id="regionHint">指定省份与运营商后，本机改从该地节点取数据 —— 用来测跨地区、跨运营商的真实速度。海外城市同样可选。</div>
-
-      <label class="lbl">线路偏好</label>
-      <div class="seg" id="prefer">
-        <button data-v="" aria-pressed="true">就近</button>
+      <label class="lbl">取数位置</label>
+      <div class="seg seg3" id="locMode">
+        <button data-v="auto" aria-pressed="true">就近</button>
+        <button data-v="pin" aria-pressed="false">指定位置</button>
         <button data-v="overseas" aria-pressed="false">海外优先</button>
       </div>
-      <div class="hint" id="preferHint">海外优先：不带 ECS，改用海外公共 DNS 解析，让 CDN 交出海外边缘节点。上方已指定具体位置时，以位置为准。</div>
+      <select id="region" hidden title="选定后用 ECS 让 CDN 交出该地节点，再强制拨号过去">
+        <option value="">选择省市 / 运营商</option>
+      </select>
+      <div class="hint" id="regionHint">跟随本机 DNS 解析，由 CDN 就近分配节点。</div>
 
       <label class="auth">
         <input type="checkbox" id="auth">
@@ -567,7 +803,7 @@ body.show-mbar .mbar{opacity:1;visibility:visible;transform:none}
       </label>
 
       <div class="acts">
-        <button class="btn primary" id="btnStart">开始</button>
+        <button class="btn primary" id="btnStart">开始压测</button>
         <button class="btn" id="btnStop" disabled>停止</button>
       </div>
 
@@ -624,7 +860,8 @@ const $ = id => document.getElementById(id);
 const THEME_KEY = "fnspeed.theme";
 const TH = {};
 const THEME_VARS = ["--bg","--dim2","--grid-l","--grid-l2","--cursor",
-                    "--chart-d","--chart-u","--chart-dl","--chart-ul"];
+                    "--chart-d","--chart-u","--chart-dl","--chart-ul",
+                    "--ok","--warn","--bad"];
 const THEME_ICON = {
   auto:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>',
   dark:'<svg viewBox="0 0 24 24"><path d="M20.5 14.4A8.6 8.6 0 0 1 9.6 3.5a8.6 8.6 0 1 0 10.9 10.9z"/></svg>',
@@ -712,7 +949,9 @@ async function del(url, body){
 }
 
 /* ---------------- 曲线 ---------------- */
-const CH = { cv:$("chart"), pts:[], hover:-1, scaleD:0, scaleU:0 };
+const CH = { cv:$("chart"), pts:[], hover:-1, scaleD:0, scaleU:0,
+             show:{d:true,u:true},   // 图例开关：可单独隐藏一条线做对照
+             capD:0 };               // 拐点水位（稳定期才有值，B/s）
 // toRates 直接取服务端算好的窗口速率（rr/rs）。
 //
 // 旧实现是前端拿相邻两点的累计字节自己差分：时间戳是毫秒整数，
@@ -725,18 +964,19 @@ function toRates(series){
   for(let i=1;i<series.length;i++){
     const a=series[i-1], b=series[i];
     if(typeof b.rr==="number" || typeof b.rs==="number"){
-      out.push({ r:b.rr||0, s:b.rs||0 });
+      out.push({ r:b.rr||0, s:b.rs||0, t:b.t });
       continue;
     }
     const dt=(b.t-a.t)/1000;
     if(dt<0.2) continue;
-    out.push({ r:Math.max(0,(b.r-a.r)/dt), s:Math.max(0,(b.s-a.s)/dt) });
+    out.push({ r:Math.max(0,(b.r-a.r)/dt), s:Math.max(0,(b.s-a.s)/dt), t:b.t });
   }
   return out;
 }
 function padOf(w){
-  // 右侧刻度是左对齐绘制，边距必须容得下最长标签（如 249.4M）
-  return w<420? {l:46,r:52,t:14,b:18} : {l:54,r:58,t:14,b:18};
+  // 右侧刻度是左对齐绘制，边距必须容得下最长标签（如 249.4M）。
+  // 窄屏不放右轴数值，右边距直接让给曲线。
+  return w<420? {l:42,r:14,t:14,b:16} : {l:54,r:58,t:14,b:18};
 }
 function draw(){
   const cv=CH.cv, dpr=Math.min(2, window.devicePixelRatio||1);
@@ -771,29 +1011,70 @@ function draw(){
     maxD*=1.12; maxU*=1.12;
   }
 
-  // 网格：只留极淡的三条水平线，不给纵向网格和多余文字
+  // 网格：三条水平线，只在两侧标关键量程。
+  // 早先左右各标四档共八个数字，全压在曲线上，读起来像噪点；现在只留顶端量程。
   c.lineWidth=1;
-  c.font=(narrow?10:11)+"px ui-monospace,monospace";
+  c.font=(narrow?9.5:10.5)+"px ui-monospace,monospace";
   for(let i=0;i<=3;i++){
     const y=padT+h-h*i/3;
     c.strokeStyle = i===0? TH["--grid-l"] : TH["--grid-l2"];
     c.beginPath(); c.moveTo(padL,y); c.lineTo(padL+w,y); c.stroke();
-    if(empty) continue;
-    c.textAlign="right"; c.fillStyle=TH["--chart-dl"];
-    c.fillText(fmt.short(maxD*i/3), padL-5, y+3);
-    c.textAlign="left"; c.fillStyle=TH["--chart-ul"];
-    c.fillText(fmt.short(maxU*i/3), padL+w+5, y+3);
+  }
+  if(!empty){
+    c.textBaseline="middle";
+    c.textAlign="right"; c.fillStyle=TH["--chart-d"]; c.globalAlpha=.85;
+    c.fillText(fmt.short(maxD), padL-7, padT+6);
+    c.fillStyle=TH["--dim2"]; c.globalAlpha=.6;
+    c.fillText(fmt.short(maxD/3), padL-7, padT+h/2);
+    // 上行量程单独一档，前缀 ↑ 表明它属于右轴；窄屏省掉，把宽度让给曲线
+    if(CH.show.u && !narrow){
+      c.textAlign="left"; c.fillStyle=TH["--chart-u"]; c.globalAlpha=.85;
+      c.fillText("↑"+fmt.short(maxU), padL+w+7, padT+6);
+    }
+    c.globalAlpha=1; c.textBaseline="alphabetic";
   }
   if(empty){
-    c.textAlign="center"; c.fillStyle=TH["--dim2"];
-    c.font=(narrow?11.5:12.5)+"px -apple-system,system-ui,sans-serif";
-    c.fillText("等待数据", padL+w/2, padT+h/2+4);
+    // 空态刻度骨架：铺满绘图区并压到很淡 —— 它是「待激活的仪表」，
+    // 只提供质感与尺度，不该和真数据抢注意力。
+    const step=Math.max(11,Math.round(w/68));
+    const n=Math.max(10,Math.floor(w/step));
+    const x0=padL+(w-(n-1)*step)/2;
+    c.lineWidth=1.5; c.lineCap="round"; c.strokeStyle=TH["--grid-l"];
+    for(let i=0;i<n;i++){
+      const t=n>1? i/(n-1) : 0;
+      const s=Math.abs(Math.sin(t*Math.PI*2.4));
+      const len=5+s*(h*0.44);
+      const x=x0+i*step;
+      c.globalAlpha=0.14+s*0.24;
+      c.beginPath(); c.moveTo(x,padT+h/2-len/2); c.lineTo(x,padT+h/2+len/2); c.stroke();
+    }
+    c.globalAlpha=1;
+    c.textAlign="left"; c.textBaseline="middle"; c.fillStyle=TH["--dim2"];
+    c.font=(narrow?10.5:11.5)+"px -apple-system,system-ui,sans-serif";
+    c.fillText("等待数据", padL+2, padT+9);
+    c.textBaseline="alphabetic";
     return;
   }
   if(view.length<2) return;
 
+  // 拐点水位线：调度器锁定并发时的吞吐（= 稳定值），与 75% 补偿地板。
+  // 第一次把调度器的行为画在图上：曲线贴着拐点走、跌破地板就该看到补偿发生。
+  // 只在稳定期/完成后画 —— 爬坡期流数还在变，「拐点」这个概念不成立。
+  if(CH.capD>0 && maxD>0 && CH.show.d){
+    const yCap=padT+h-Math.min(1,CH.capD/maxD)*h;
+    const yFloor=padT+h-Math.min(1,CH.capD*0.75/maxD)*h;
+    c.save();
+    c.setLineDash([5,4]); c.lineWidth=1;
+    c.strokeStyle=TH["--chart-d"]; c.globalAlpha=0.5;
+    c.beginPath(); c.moveTo(padL,yCap); c.lineTo(padL+w,yCap); c.stroke();
+    c.strokeStyle=TH["--bad"]; c.globalAlpha=0.4; c.setLineDash([2,4]);
+    c.beginPath(); c.moveTo(padL,yFloor); c.lineTo(padL+w,yFloor); c.stroke();
+    c.restore();
+  }
+
   const stepX=w/Math.max(1,(view.length-1));
   const line=(key,color,fill,mx,dashed)=>{
+    if((key==="s"&&!CH.show.u)||(key==="r"&&!CH.show.d)) return;  // 图例可单独隐藏一条线
     c.beginPath();
     view.forEach((p,i)=>{
       const x=padL+w-(view.length-1-i)*stepX;
@@ -814,6 +1095,30 @@ function draw(){
   };
   line("s",TH["--chart-u"],true,maxU,true);
   line("r",TH["--chart-d"],true,maxD,false);
+
+  // 末点高亮：一眼看出最新一帧落在哪
+  const last=view[view.length-1];
+  const dot=(key,color,mx)=>{
+    if(!last) return;
+    const y=padT+h-Math.min(1,last[key]/mx)*h;
+    c.fillStyle=color;
+    c.beginPath(); c.arc(padL+w-2,y,2.4,0,Math.PI*2); c.fill();
+  };
+  if(CH.show.u) dot("s",TH["--chart-u"],maxU);
+  if(CH.show.d) dot("r",TH["--chart-d"],maxD);
+
+  // 时间轴：让「这条线在动」有刻度可依
+  const t0=view[0].t, t1=last&&last.t;
+  if(typeof t0==="number" && typeof t1==="number" && t1>t0){
+    const span=Math.max(1,Math.round((t1-t0)/1000));
+    c.font=(narrow?8.5:9.5)+"px ui-monospace,monospace";
+    c.fillStyle=TH["--dim2"]; c.globalAlpha=.75;
+    c.textBaseline="top";
+    c.textAlign="left";   c.fillText("-"+span+"s", padL, padT+h+4);
+    c.textAlign="center"; c.fillText("-"+Math.round(span/2)+"s", padL+w/2, padT+h+4);
+    c.textAlign="right";  c.fillText("现在", padL+w, padT+h+4);
+    c.globalAlpha=1; c.textBaseline="alphabetic";
+  }
 
   if(CH.hover>=0 && CH.hover<view.length){
     const p=view[CH.hover];
@@ -844,8 +1149,19 @@ CH.cv.addEventListener("pointermove", e=>{
 CH.cv.addEventListener("pointerleave", ()=>{ CH.hover=-1; draw(); });
 window.addEventListener("resize", draw);
 
+/* 图例按钮：可单独隐藏一条线做对照（比如只看下行时不受上行刻度干扰）。 */
+[["lgD","d"],["lgU","u"]].forEach(pair=>{
+  const b=$(pair[0]); if(!b) return;
+  b.addEventListener("click",()=>{
+    const on=b.getAttribute("aria-pressed")==="true";
+    b.setAttribute("aria-pressed", on?"false":"true");
+    CH.show[pair[1]]=!on;
+    draw();
+  });
+});
+
 /* ---------------- 渲染 ---------------- */
-let GS = {concurrency:64, durationSec:60, showIp:true, showHit:false, region:""};
+let GS = {concurrency:64, durationSec:60, showIp:true, showHit:false, region:"", prefer:""};
 let lastRate=0, lastRateAt=0;
 let rateHist=[];      // 最近三帧速率，取中位数平滑
 let lastMainUp=false; // 上一帧主读数用的方向；切换时清掉兜底值，免得带着旧方向的读数
@@ -860,6 +1176,71 @@ function smoothRate(v){
   if(rateHist.length>3) rateHist.shift();
   const s=rateHist.slice().sort((a,b)=>a-b);
   return s[(s.length-1)>>1];
+}
+
+/* 「只强调变化的值」：值没变就不动，变了才染一下强调色再褪回。
+   DeepBook 的单色纪律 —— 屏幕上所有颜色里，只有「刚发生的事」是响的。 */
+const flashTimers=new WeakMap();
+function setFlash(el, text){
+  if(!el || el.textContent===text) return;
+  el.textContent=text;
+  el.classList.add("flash");
+  const t=flashTimers.get(el);
+  if(t) clearTimeout(t);
+  flashTimers.set(el, setTimeout(()=>el.classList.remove("flash"), 240));
+}
+
+/* ---------------- 端点状态历史 ----------------
+   每条源最近 30 帧的状态滚动缓冲，前端自维护。
+   后端不下发历史 —— 每帧一个状态字节，没必要为它加接口。
+   编码：0=正常 1=降速/重试/未知 2=失败。 */
+const EPN=30;
+/* 无原型对象：键名是用户可配的 URL，用 Object.create(null) 断掉 __proto__ 这条路，
+   哪怕上游校验（checkEndpointURL 保证 URL 必含 scheme）将来被放松也不出事。 */
+const EPHIST=Object.create(null);     // url -> number[]
+function epStateOf(u){
+  if(u.lastError) return 2;
+  if(u.status==="ok") return 0;
+  if(u.status==="expired"||u.status==="unknown") return 1;
+  return 2;                           // invalid / 其他一律按失败画
+}
+/* 空闲帧不推进历史：历史记录的是「测速过程中发生了什么」，
+   空闲时一直 push 会把上次运行的有效历史稀释成一条平线。 */
+function epTick(d){
+  if(!d.urlStates) return;
+  const live=new Set(d.urlStates.map(u=>u.url).filter(Boolean));
+  for(const k of Object.keys(EPHIST)){
+    if(!live.has(k)) delete EPHIST[k];      // 换源后清掉孤儿条目
+  }
+  d.urlStates.forEach(u=>{
+    if(!u.url) return;
+    let h=EPHIST[u.url];
+    if(!h) h=EPHIST[u.url]=[];
+    if(d.running || h.length===0){
+      h.push(epStateOf(u));
+      if(h.length>EPN) h.shift();
+    }
+  });
+}
+function drawEbars(){
+  const host=$("urls"); if(!host) return;
+  const cols=[TH["--ok"],TH["--warn"],TH["--bad"]];
+  const idle=TH["--grid-l2"];
+  host.querySelectorAll("canvas.ebars").forEach(cv=>{
+    const i=+cv.dataset.i||0;
+    const u=(lastFrame&&lastFrame.urlStates)? lastFrame.urlStates[i] : null;
+    if(!u) return;
+    const hist=EPHIST[u.url]||[];
+    const ctx=cv.getContext("2d");
+    ctx.clearRect(0,0,cv.width,cv.height);
+    const w=cv.width/EPN;
+    const off=EPN-hist.length;              // 左旧右新：右侧永远是最新一帧
+    for(let k=0;k<EPN;k++){
+      const st=k<off? -1 : hist[k-off];
+      ctx.fillStyle = st<0? idle : (cols[st]||idle);
+      ctx.fillRect(k*w+0.5, 4, Math.max(1.2, w-1.6), cv.height-8);
+    }
+  });
 }
 
 function render(d){
@@ -917,15 +1298,36 @@ function render(d){
 
   // 指标格：累计流量是主角。1.5.0 只保留了速率，总量被漏掉了。
   // 峰值/稳定/平均跟着主读数走，否则上行模式下三格永远是「—」。
+  // 六格全部走 setFlash：值变了闪一下强调色，没变就不动。
   const totalBytes=recvTotal+sentTotal;
-  $("gTotal").textContent  = totalBytes? fmt.bytes(totalBytes) : "—";
-  $("gDown").textContent   = recvTotal? fmt.bytes(recvTotal) : "—";
-  $("gUp").textContent     = sentTotal? fmt.bytes(sentTotal) : "—";
-  $("gPeak").textContent   = peak? fmt.short(peak):"—";
+  setFlash($("gTotal"),  totalBytes? fmt.bytes(totalBytes) : "—");
+  setFlash($("gDown"),   recvTotal? fmt.bytes(recvTotal) : "—");
+  setFlash($("gUp"),     sentTotal? fmt.bytes(sentTotal) : "—");
+  setFlash($("gPeak"),   peak? fmt.short(peak):"—");
   const steady=(mainUp? d.steadySent : d.steadyRecv)||0;
-  $("gSteady").textContent = steady? fmt.short(steady):"—";
+  setFlash($("gSteady"), steady? fmt.short(steady):"—");
   const avg=(mainUp? d.avgSent : d.avgRecv)||0;
-  $("gAvg").textContent    = avg? fmt.short(avg):"—";
+  setFlash($("gAvg"),    avg? fmt.short(avg):"—");
+
+  // 运行摘要：并发 / 源数 / 补偿。只在值变化时写 DOM，避免每帧触发排版
+  const setTxt=(id,v)=>{ const el=$(id); if(el && el.textContent!==String(v)) el.textContent=String(v); };
+  setTxt("mStreams", d.concurrency||0);
+  setTxt("mSources", (d.urlStates||[]).length);
+  setTxt("mComp",    d.compensations||0);
+
+  // 拐点水位只认稳定期/完成态：爬坡期流数还在变，画出来只会误导
+  CH.capD = (phase==="steady"||phase==="done") && steady>0 ? steady : 0;
+  // 拐点/补偿的读数放在图外，图内只留虚线 —— 曲线附近没有安全位置放文字
+  const capRow=$("capRow");
+  if(capRow){
+    if(CH.capD>0){
+      capRow.hidden=false;
+      $("capVal").textContent=fmt.short(CH.capD);
+      $("flrVal").textContent=fmt.short(CH.capD*0.75);
+    }else{
+      capRow.hidden=true;
+    }
+  }
 
   // 实时次方向放进眉标：手机上没有 hover，塞 title 等于看不到。
   // 主读数已经占了主方向，这里只补另一条线的值。
@@ -986,25 +1388,29 @@ function render(d){
   // 端点。右侧显示的是「累计字节」，不是速率 ——
   // 1.5.0 拿 fmt.rate() 拼了个 /s，屏幕上就会出现 68.8 GB/s 这种假数字。
   lastFrame = d;
+  // 端点状态历史：先推进再渲染，bars 才能跟上最新一帧
+  epTick(d);
   // 总闸关掉时「命中」按钮根本不渲染，避免出现「打开了却什么都查不到」
   $("hitSw").style.display = GS.showIp? "" : "none";
   if(d.urlStates && d.urlStates.length){
     $("urlTag").textContent = d.urlStates.length+" 条 · 失败 "+(d.failures||0);
-    $("urls").innerHTML = d.urlStates.map(u=>{
+    $("urls").innerHTML = d.urlStates.map((u,i)=>{
       const st = u.lastError? "fail" : (u.status||"unknown");
       const amtTotal = u.kind==="download"? u.recv : u.sent;
       const amt = amtTotal? fmt.bytes(amtTotal) : "0 B";
       const err = u.lastError? `<div class="hint" style="margin-top:3px">${esc(u.lastError)}</div>`:"";
       return `<div class="urlrow"><span class="dot ${st}"></span>
         <div style="min-width:0"><div class="u" title="${esc(u.url)}">${esc(shortURL(u.url))}</div>${pinLine(u)}${hitLine(u)}${err}</div>
+        <canvas class="ebars" width="124" height="28" data-i="${i}" title="最近 ${EPN} 帧状态（左旧右新）"></canvas>
         <div class="m">${amt}${u.reconnects?` · ↻${u.reconnects}`:""}</div></div>`;
     }).join("");
+    drawEbars();
   }
 
   // 按钮态
   const running=!!d.running;
-  ["btnStart","btnStart2"].forEach(id=>{ if($(id)) $(id).disabled=running; });
-  ["btnStop","btnStop2"].forEach(id=>{ if($(id)){ $(id).disabled=!running; $(id).classList.toggle("hot", running); } });
+  ["btnStart","btnStart2","btnStartH"].forEach(id=>{ if($(id)) $(id).disabled=running; });
+  ["btnStop","btnStop2","btnStopH"].forEach(id=>{ if($(id)){ $(id).disabled=!running; $(id).classList.toggle("hot", running); } });
   if(!running && d.stopReason) $("probeTag").textContent = "已停 · "+d.stopReason.slice(0,26);
 }
 
@@ -1121,16 +1527,11 @@ window.addEventListener("pageshow", refreshNow);
 
 /* ---------------- 参数 ---------------- */
 let mode="both";
-let PRE="";            // 线路偏好："" 就近 / "overseas" 海外优先
-function setPrefer(v){
-  PRE = (v==="overseas")? "overseas" : "";
-  const box=$("prefer");
-  if(box) [...box.children].forEach(x=>x.setAttribute("aria-pressed", (x.dataset.v||"")===PRE));
-}
-if($("prefer")){
-  $("prefer").addEventListener("click", e=>{
+/* 取数位置的三选一（原「测速位置」+「线路偏好」合并），状态与落库在 setLoc/followLoc */
+if($("locMode")){
+  $("locMode").addEventListener("click", e=>{
     const b=e.target.closest("button[data-v]"); if(!b) return;
-    setPrefer(b.dataset.v);
+    setLoc(b.dataset.v);
     autosaveSettings(0);
   });
 }
@@ -1169,8 +1570,8 @@ async function startTest(){
 async function stopTest(){
   try{ await post(API.stop); }catch(e){ flash(e.message, true); }
 }
-["btnStart","btnStart2"].forEach(id=>$(id)&&$(id).addEventListener("click", startTest));
-["btnStop","btnStop2"].forEach(id=>$(id)&&$(id).addEventListener("click", stopTest));
+["btnStart","btnStart2","btnStartH"].forEach(id=>$(id)&&$(id).addEventListener("click", startTest));
+["btnStop","btnStop2","btnStopH"].forEach(id=>$(id)&&$(id).addEventListener("click", stopTest));
 
 /* 底栏显隐：配置区那排「开始/停止」离开视口才让底栏顶上。
    这样同屏永远只有一组主操作，不会出现两个「开始」。
@@ -1593,8 +1994,8 @@ async function saveSettings(){
       bytesLimit:Math.round(Number($("limit").value||0)*1073741824),
       showIp:!!GS.showIp,
       showHit:!!GS.showHit,
-      region:$("region")? $("region").value : "",
-      prefer:PRE,
+      region: LOC==="pin" && $("region") ? $("region").value : "",
+      prefer: LOC==="overseas" ? "overseas" : "",
       cloudEndpoint:($("cloudUrl") && $("cloudUrl").value.trim()) || GS.cloudEndpoint || "",
       cloudDisabled:!!GS.cloudDisabled
     });
@@ -1604,9 +2005,7 @@ async function saveSettings(){
       $("dur").value=r.settings.durationSec;
       $("limit").value=r.settings.bytesLimit? (r.settings.bytesLimit/1073741824):"";
       $("showIP").checked=!!r.settings.showIp;
-      if($("region")) $("region").value=r.settings.region||"";
-      setPrefer(r.settings.prefer||"");
-      syncPinTag();
+      followLoc();
       syncHitToggle();
       $("heroTotal").textContent=fmt.dur(r.settings.durationSec);
     }
@@ -1617,17 +2016,24 @@ function autosaveSettings(delay){
   setTimer=setTimeout(saveSettings, delay===undefined?700:delay);
 }
 
-/* ---------------- 测速位置（定向） ----------------
-   选「省份 + 运营商」后，服务端用 ECS 让 CDN 把该地节点交出来，
-   再强制拨号过去。前端只管选，几十条地址表留在后端。 */
+/* ---------------- 取数位置 ----------------
+   一个控件管一件事：数据从哪里来。三选一 —— 就近 / 指定位置 / 海外优先。
+   早先是「测速位置」和「线路偏好」两个独立控件，语义重叠、互相覆盖，
+   改一个另一个人不知道谁说了算。现在合成单选，落库仍是 region + prefer 两个字段。 */
 let REGIONS=[];
+let LOC="auto";              // auto | pin | overseas
+const LOC_HINT={
+  auto:"跟随本机 DNS 解析，由 CDN 就近分配节点。",
+  pin:"用 ECS 让 CDN 交出所选位置的节点，再强制拨号过去 —— 测跨地区、跨运营商的真实速度。海外城市同样可选。",
+  overseas:"不带 ECS，改用海外公共 DNS 解析，让 CDN 交出海外边缘节点；解析失败自动回落本机 DNS。"
+};
 async function loadRegions(){
   try{
     const r=await fetch(API.regions).then(x=>x.json());
     REGIONS=r.groups||[];
     const sel=$("region");
     if(sel){
-      sel.innerHTML='<option value="">就近（自动，跟随本机 DNS）</option>'+
+      sel.innerHTML='<option value="">选择省市 / 运营商</option>'+
         REGIONS.map(g=>'<optgroup label="'+esc(g.overseas? "海外 · "+g.prov : g.prov)+'">'+
           g.items.map(it=>'<option value="'+esc(it.id)+'">'+esc(g.prov)+' · '+esc(it.isp)+'</option>').join("")+
         '</optgroup>').join("");
@@ -1636,20 +2042,37 @@ async function loadRegions(){
     syncPinTag();
   }catch(e){ /* 接口挂了就只剩「就近」，不影响压测 */ }
 }
+function setLoc(v, opts){
+  LOC = (v==="pin"||v==="overseas")? v : "auto";
+  const box=$("locMode");
+  if(box) [...box.children].forEach(x=>x.setAttribute("aria-pressed",(x.dataset.v||"auto")===LOC));
+  const sel=$("region");
+  if(sel){
+    sel.hidden = LOC!=="pin";
+    // 「就近 / 海外优先」不使用具体位置，把下拉归零，避免残留值误导
+    if(LOC!=="pin") sel.value="";
+  }
+  const h=$("regionHint");
+  if(h) h.textContent=LOC_HINT[LOC]||LOC_HINT.auto;
+  if(!(opts&&opts.silent)) syncPinTag();
+}
+function followLoc(){
+  setLoc((GS.prefer||"")==="overseas" ? "overseas" : (GS.region ? "pin" : "auto"), {silent:true});
+  const sel=$("region");
+  if(sel && GS.region && LOC==="pin") sel.value=GS.region;
+  syncPinTag();
+}
 function syncPinTag(){
   const el=$("pinTag"); if(!el) return;
-  const sel=$("region");
-  const id=sel? sel.value : (GS.region||"");
-  if(!id){
-    // 没指定城市，但选了「海外优先」：顶栏也要说出来，
-    // 否则用户会以为自己测的是"就近"，实际走的是海外解析。
-    if(PRE==="overseas"){
-      el.hidden=false;
-      el.innerHTML='<i></i>线路 · <b>海外优先</b>';
-      return;
-    }
-    el.hidden=true; el.innerHTML=""; return;
+  if(LOC==="overseas"){
+    el.hidden=false;
+    el.innerHTML='<i></i>线路 · <b>海外优先</b>';
+    return;
   }
+  if(LOC!=="pin"){ el.hidden=true; el.innerHTML=""; return; }
+  const sel=$("region");
+  const id=sel? sel.value : "";
+  if(!id){ el.hidden=true; el.innerHTML=""; return; }
   const txt=(sel && sel.selectedOptions[0])? sel.selectedOptions[0].textContent : id;
   el.hidden=false;
   el.innerHTML='<i></i>测速位置 · <b>'+esc(txt)+'</b>';
@@ -1659,10 +2082,11 @@ if($("region")){
 }
 if($("pinTag")){
   $("pinTag").addEventListener("click", ()=>{
-    const rail=$("rail");
-    if(rail && rail.classList.contains("collapsed")) $("btnFold").click();
+    if($("rail").classList.contains("collapsed")) setRail(true);
+    if(LOC!=="pin") setLoc("pin");
     const s=$("region");
     if(s){
+      s.hidden=false;
       s.scrollIntoView({block:"center",behavior:"smooth"});
       try{ s.focus({preventScroll:true}); }catch(e){}
     }
@@ -1691,11 +2115,33 @@ loadRegions();
   });
 });
 
-$("btnFold").addEventListener("click", ()=>{
-  const r=$("rail");
-  r.classList.toggle("collapsed");
-  $("btnFold").textContent = r.classList.contains("collapsed")? "展开":"收起";
+/* 配置抽屉：默认收起，HUD 的「配置」与抽屉里的「关闭」互为开关。
+   打开时压一层遮罩把注意力收进抽屉；用 Esc 或点遮罩都能关。
+   收起状态靠 transform 移出视口，不占主区宽度，也不参与网格布局。 */
+function setRail(open){
+  const r=$("rail"), sc=$("scrim");
+  if(!r) return;
+  r.classList.toggle("collapsed", !open);
+  document.body.classList.toggle("rail-open", !!open);
+  if(sc) sc.hidden = !open;
+  if(open){
+    // 抽屉内容高过视口时，让 rbody 从头开始，不要停在上一轮的位置
+    r.scrollTop=0;
+  }
+}
+$("btnFold").addEventListener("click", ()=>setRail(false));
+if($("btnSetup")) $("btnSetup").addEventListener("click", ()=>{
+  setRail($("rail").classList.contains("collapsed"));
 });
+if($("scrim")) $("scrim").addEventListener("click", ()=>setRail(false));
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape" && !$("rail").classList.contains("collapsed")) setRail(false);
+});
+/* 初始状态跟着视口走：宽屏常驻（省一次点击），窄屏收起（不挤占主区）。
+   跨断点时同步，但不跟踪用户在同一断点内的手动收放。 */
+const railMQ = window.matchMedia("(min-width:1440px)");
+setRail(railMQ.matches);
+if(railMQ.addEventListener) railMQ.addEventListener("change", e=>setRail(e.matches));
 
 $("btnRestore").addEventListener("click", async ()=>{
   try{
@@ -1771,9 +2217,7 @@ fetch(API.profiles).then(r=>r.json()).then(j=>{
     $("dur").value=GS.durationSec;
     $("limit").value=GS.bytesLimit? (GS.bytesLimit/1073741824):"";
     $("showIP").checked=!!GS.showIp;
-    if($("region")) $("region").value=GS.region||"";
-    setPrefer(GS.prefer||"");
-    syncPinTag();
+    followLoc();
     syncHitToggle();
     $("heroTotal").textContent=fmt.dur(GS.durationSec);
   }

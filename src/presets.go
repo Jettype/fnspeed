@@ -75,8 +75,9 @@ const (
 	uKernelFastly = "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.6.tar.xz"            // 133MB · Fastly · 6.8MB/s
 	uDockerCF     = "https://download.docker.com/linux/static/stable/x86_64/docker-24.0.7.tgz" // 62MB · AWS CloudFront · 5.8MB/s
 	uGoGoogle     = "https://dl.google.com/go/go1.22.0.linux-amd64.tar.gz"                     // 66MB · Google · 17MB/s
-	uHetznerSG    = "https://sin-speed.hetzner.com/1GB.bin"                                    // 1000MB · Hetzner 新加坡 · 3.7MB/s
-	uHetznerASH   = "https://ash-speed.hetzner.com/1GB.bin"                                    // 1000MB · Hetzner 美东 · 4.2MB/s
+	// Hetzner 新加坡/美东两条 2026-11-30 连测 3 次均为「响应头未收全即关闭」，已从清单与兜底里一并移除；
+	// 聚合组的第 8 条改用 Canonical 官方源，保持「八条源、七家厂商」的跨厂商结构。
+	uUbuntu2404 = "https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso" // 3.9GB · Canonical 官方源
 
 	uCFUp   = "https://speed.cloudflare.com/__up"
 	uSinkUp = "http://127.0.0.1:8977/up"
@@ -105,11 +106,11 @@ func DefaultPresets() []Profile {
 			[]string{uNpmNode18, uNpmNode22, uNpmElec22, uNpmElec28, uNpmElec33, uNpmChrome}, nil),
 		presetProfile("cn-xunlei", "国内", "迅雷 CDN · 2源", "迅雷安装包 172MB + 13MB，自建分发节点", "down",
 			[]string{uXunlei, uXunleiMini}, nil),
-		presetProfile("cn-apple", "国内", "苹果 CDN", "2.9GB iOS 固件，苹果自有 CDN，境内速度最好的一条", "down",
+		presetProfile("cn-apple", "国内", "苹果 CDN", "2.9GB iOS 固件，苹果自有 CDN；同文件另有 http 明文入口", "down",
 			[]string{uApple}, nil),
 		presetProfile("cn-game", "国内", "游戏 CDN · 鹰角", "1.8GB 明日方舟安卓包，走字节跳动 CDN，官方 latest 别名不会随版本失效", "down",
 			[]string{uArknights}, nil),
-		presetProfile("cn-multi", "国内", "国内十四源聚合 ⭐", "腾讯 4 + 阿里 6 + 迅雷 2 + 苹果 1 + 鹰角 1，任意一个挂了自动换源，最容易跑满", "down",
+		presetProfile("cn-multi", "国内", "国内十四源聚合 ⭐", "腾讯 4 + 阿里 6 + 迅雷 2 + 苹果 1 + 鹰角 1，共 14 条，任意一条失效自动换源；并发上限建议保持 16 以上", "down",
 			[]string{uTencentGame, uWeChat, uWeChatX86, uWeCom, uNpmNode18, uNpmNode22, uNpmElec22, uNpmElec28, uNpmElec33, uNpmChrome, uXunlei, uXunleiMini, uApple, uArknights}, nil),
 
 		// ---------------- 国外 ----------------
@@ -125,16 +126,14 @@ func DefaultPresets() []Profile {
 			[]string{uVultrUS}, nil),
 		presetProfile("intl-vultr-de", "国外", "Vultr 法兰克福", "100MB，德国节点，测欧洲回程", "down",
 			[]string{uVultrDE}, nil),
-		presetProfile("intl-fastly", "国外", "Fastly · kernel.org", "133MB Linux 内核源码，走 Fastly 自有骨干，实测 6.8MB/s", "down",
+		presetProfile("intl-fastly", "国外", "Fastly · kernel.org", "133MB Linux 内核源码，走 Fastly 自有骨干，支持 Range。文件带版本号，旧链接不随上游发版失效", "down",
 			[]string{uKernelFastly}, nil),
-		presetProfile("intl-cloudfront", "国外", "AWS CloudFront · docker", "62MB docker 静态包，CloudFront 边缘，实测 5.8MB/s", "down",
+		presetProfile("intl-cloudfront", "国外", "AWS CloudFront · docker", "62MB docker 静态包，CloudFront 边缘分发，按客户端 IP 调度节点", "down",
 			[]string{uDockerCF}, nil),
-		presetProfile("intl-google", "国外", "Google CDN · golang", "66MB Go 发行包，Google 自有 CDN，实测 17MB/s，是这批里最快的", "down",
+		presetProfile("intl-google", "国外", "Google CDN · golang", "66MB Go 发行包，Google 自有 CDN（dl.google.com，国内可达）", "down",
 			[]string{uGoGoogle}, nil),
-		presetProfile("intl-hetzner", "国外", "Hetzner 新加坡/美东 · 2源", "各 1GB，新加坡与阿什本节点，实测 3.7/4.2MB/s", "down",
-			[]string{uHetznerSG, uHetznerASH}, nil),
-		presetProfile("intl-multi", "国外", "海外八源聚合 ⭐", "Cloudflare+OVH+Vultr 日/新+Fastly+CloudFront+Google+Hetzner，八个不同厂商，单家抖动不拖垮全局", "down",
-			[]string{uCF, uOVH, uVultrJP, uVultrSG, uKernelFastly, uDockerCF, uGoGoogle, uHetznerSG}, nil),
+		presetProfile("intl-multi", "国外", "海外八源聚合 ⭐", "Cloudflare+OVH+Vultr 日/新+Fastly+CloudFront+Google+Ubuntu 官方，八条源、七家不同厂商，单家抖动不拖垮全局", "down",
+			[]string{uCF, uOVH, uVultrJP, uVultrSG, uKernelFastly, uDockerCF, uGoGoogle, uUbuntu2404}, nil),
 
 		// ---------------- 上传 ----------------
 		presetProfile("up-cf", "上传", "Cloudflare 上传", "公共可写端点，无需自建接收端，直接测上行", "up",

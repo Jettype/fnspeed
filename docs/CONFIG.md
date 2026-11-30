@@ -107,6 +107,7 @@ fnspeed/
 - 同一份文件里还有两个「打哪儿」的开关，容易被忽略：
   - `region`：定向测速位置（`gd-ct` 或海外城市 `intl-jp-tyo`），空串 = 就近
   - `prefer`：线路偏好，`""` 就近 / `"overseas"` 海外优先（改用海外 DoH 解析，见 DESIGN §2）。
+  - 前端 1.6.2 起，`region` 与 `prefer` 合并为界面上的「取数位置」三选一，落盘字段不变。
     指定了 `region` 时 `prefer` 不生效
 - 接口：`GET/POST /api/settings`；`GET /api/profiles` 响应也附带当前值
 

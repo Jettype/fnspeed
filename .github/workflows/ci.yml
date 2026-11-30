@@ -101,6 +101,22 @@ jobs:
       - name: sysctl 配置两处一致
         run: ./tools/check_sysctl.sh
 
+  frontend:
+    name: 前端语法自检
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # 前端单文件内联、没有构建步骤，语法错误不会在打包阶段暴露：
+      # 现有的打包检查只验 app.tgz 里有没有 ui/config，抓不到 index.html 里的 JS 错误，
+      # 装到 NAS 上的表现就是白屏。这一条是前端唯一的自动闸。
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 校验内联脚本语法
+        run: python3 tools/check_frontend.py
+
   package:
     name: build.sh 打包完整性
     runs-on: ubuntu-latest
