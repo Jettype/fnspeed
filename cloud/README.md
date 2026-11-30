@@ -12,7 +12,7 @@ https://raw.githubusercontent.com/Jettype/fnspeed/main/cloud/sources.json
 ```
 
 填进侧栏「云端源」即可（命令行是 `POST /api/settings` 的 `cloudEndpoint`）。
-现在 46 个配置集 / 178 条端点（`rev` = 2026-11-26.2）。**标了速度的都是用 fnspeed 自己真跑出来的**
+现在 47 个配置集 / 189 条端点（`rev` = 2026-11-30.1）。**标了速度的都是用 fnspeed 自己真跑出来的**
 （并发 2–8、8–10 秒，测试环境出口带宽明显高于表里所有峰值），不是探活就算过。
 **速度只写在本文件里，不进配置集的 `desc`** —— `desc` 会直接显示在应用里，写死一个数字会被当成承诺，
 换个时段、换个出口就是另一回事，反而误导人。`desc` 只写：文件是什么、多大、哪个 CDN、失效风险、怎么重取。
@@ -25,8 +25,44 @@ https://raw.githubusercontent.com/Jettype/fnspeed/main/cloud/sources.json
 | 分组 | 内容 |
 |---|---|
 | 国内 | 腾讯 4 / 阿里 6 / 迅雷 2 / 苹果 1 / 鹰角 1 / 十四源聚合 14 / **百度 3** / 其他厂商 2 / **移动 7 / 联通 6 / 电信 6** / **办公影音 6 / 开源镜像 6 / 游戏大分卷 3** / 微软 2 · B站 5 · 字节 1 / **米哈游 6 · 库洛 2 · 完美 1 · 网易 1** / 大文件补充 3 |
-| 国外 | Cloudflare / OVH / Vultr 单点 4 / Fastly · CloudFront · Google · Hetzner 5 / **海外八源聚合 8** / Vultr 亚太 5·欧洲 7·美洲 9·中东非 2 / **DataPacket 东京 1·欧洲 9·北美 7 / 10GB 档 5 / LibreSpeed 11 / 海外镜像 2** |
+| 国外 | Cloudflare / OVH / Vultr 单点 4 / Fastly · CloudFront · Google 3 / **海外八源聚合 8** / Vultr 亚太 5·欧洲 7·美洲 8·中东非 2 / **DataPacket 东京 1·欧洲 9·北美 7 / 10GB 档 5 / LibreSpeed 11 / 海外镜像 7 / 海外软件分发 6 / 海外公开数据 4** |
 | 上传 | **LibreSpeed 11** / Cloudflare `__up` / 本机 sink |
+
+### 2026-11-30 海外轮次：健康扫描 + 三组新增
+
+对全部 176 条非国内端点做了一轮链路健康扫描（单线程、Range GET、2 秒取样），5 条失败：
+
+| 端点 | 结果 | 处理 |
+|---|---|---|
+| `sin-speed.hetzner.com` / `ash-speed.hetzner.com` | 连测 3 次均「响应头未收全即关闭」 | Hetzner 整组删除，聚合组里也移出 |
+| `scl-cl-ping.vultr.com`（圣地亚哥） | Range 返回 416，随后 503 | 从 Vultr 美洲组移除，9 → 8 节点 |
+| `atmdlf.leiting.com/.../M143678_*.apk`（雷霆） | 404，按日期命名的包被官方清理 | `cn-game-big` 3 → 2 源 |
+
+新增 15 条，按内容性质拆成三组：
+
+| 组 | 条数 | 内容 |
+|---|---|---|
+| `intl-mirror` 海外镜像（扩容） | 2 → 7 | 原有 Arch(Rackspace) / 维基 dump，新增 Ubuntu 24.04.5（Canonical 官方 + 香港 KoDDoS）、Rocky 9（Fastly）、AlmaLinux 9（Leaseweb 荷兰）、Debian 13.6（GWDG 德国） |
+| `intl-dist` 海外软件分发 | 6 | Apache Hadoop 929MB、GCC 147MB、Kubernetes 服务端 344MB、Rust 168MB、Node 92MB、PyTorch wheel 509MB |
+| `intl-open-data` 海外公开数据 | 4 | Common Crawl 抓取段（CloudFront）、NOAA GHCN 2024（S3）、Landsat 8 GeoTIFF（GCS）、OSM 中国 PBF（法国镜像） |
+
+**这轮的结论：CDN 厂商的「专用测速文件」在国内家宽基本走不通。** Bunny（`test.b-cdn.net`、
+`bunnycdn.com`）、KeyCDN、StackPath、Edgio/Limelight、Imperva、CDNetworks、Zenlayer、CacheFly、
+Linode/Akamai 官方 speedtest 节点、DigitalOcean 各区域 speedtest 域名 —— 全部 DNS 失败或连接超时。
+Gcore 能连但**完全忽略 Range**（固定回 4MB、无 `Content-Range`），不满足分段要求。
+
+真正可用的是「CDN 边缘承载的厂商大对象」：用 Common Crawl 覆盖 CloudFront、PyPI/Rust 覆盖 Fastly、
+Node 覆盖 Cloudflare、Ubuntu 覆盖 Canonical 源站、Alma 覆盖 Leaseweb、Debian 覆盖 GWDG。
+这也是把新源按「分发 / 数据 / 镜像」拆分而不是按厂商拆分的原因。
+
+两个补充判断：
+
+- **同一文件的多镜像只留 2 条**。这轮找到 6 个 Ubuntu 24.04.5 镜像（香港、日本 RIKEN、澳洲 AARNet、
+  伯克利、北马其顿 T-Home、Canonical），内容完全一致，最后按「官方源 + 香港近节点」保留两条，
+  避免 6 条重复计量同一份文件。
+- **大文件要验大偏移**。`yum.oracle.com` 的 Oracle Linux 13GB 在 1GB / 5GB 偏移正常，9GB 偏移
+  直接超时（TTFB 13.5 秒），考虑到引擎是随机起点读取，这种「部分偏移不可用」的源没有收录。
+  同理 KoDDoS 等镜像在 ≥2GB 偏移会退化为 200 全量，仍收录但只建议低偏移使用。
 
 ### 2026-11-26 按运营商分组（移动 / 联通 / 电信）
 

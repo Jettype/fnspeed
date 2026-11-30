@@ -1,12 +1,12 @@
 {
   "format": "FNS_CLOUD_SOURCES",
   "version": 1,
-  "rev": "2026-11-26.2",
+  "rev": "2026-11-30.1",
   "ttlSec": 21600,
-  "issuedAt": 1795668963,
+  "issuedAt": 1796017576,
   "minAppVersion": "1.6.0-alpha",
   "mode": "replace",
-  "notice": "公共测速源，2026-11-26 新增中国移动 / 中国联通 / 中国电信三组，按运营商分开；配置说明只写文件体积、CDN 归属与失效特性",
+  "notice": "公共测速源，2026-11-30 海外轮次：Hetzner 两条链路不可达移出，Vultr 圣地亚哥与雷霆整包下线；新增海外软件分发 6 条、海外公开数据 4 条，海外镜像扩到 7 条",
   "profiles": [
     {
       "id": "cn-tencent",
@@ -256,22 +256,6 @@
       "switchPolicy": "failover"
     },
     {
-      "id": "intl-hetzner",
-      "name": "Hetzner 新加坡/美东 · 2源",
-      "downloadUrls": [
-        "https://sin-speed.hetzner.com/1GB.bin",
-        "https://ash-speed.hetzner.com/1GB.bin"
-      ],
-      "uploadUrls": [],
-      "downloadEndpoints": [],
-      "uploadEndpoints": [],
-      "group": "国外",
-      "desc": "各 1GB，Hetzner 自有骨干的新加坡与阿什本节点。",
-      "mode": "down",
-      "urlRotate": "sticky",
-      "switchPolicy": "failover"
-    },
-    {
       "id": "intl-multi",
       "name": "海外八源聚合 ⭐",
       "downloadUrls": [
@@ -282,13 +266,13 @@
         "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.6.tar.xz",
         "https://download.docker.com/linux/static/stable/x86_64/docker-24.0.7.tgz",
         "https://dl.google.com/go/go1.22.0.linux-amd64.tar.gz",
-        "https://sin-speed.hetzner.com/1GB.bin"
+        "https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso"
       ],
       "uploadUrls": [],
       "downloadEndpoints": [],
       "uploadEndpoints": [],
       "group": "国外",
-      "desc": "Cloudflare + OVH + Vultr 日/新 + Fastly + CloudFront + Google + Hetzner，八个互不相干的厂商。旧版「六源聚合」里 5 条是 Vultr，同一家抖动就会整组一起掉，这是「海外源不稳定」的主要来源。",
+      "desc": "Cloudflare + OVH + Vultr 日/新 + Fastly + CloudFront + Google + Ubuntu 官方，共 8 条源。旧版「六源聚合」里 5 条是 Vultr，同一家抖动就整组一起掉；这里刻意跨厂商，单家波动不拖垮全局。Hetzner 两条已因链路不可达移出。",
       "mode": "down",
       "urlRotate": "sticky",
       "switchPolicy": "failover"
@@ -331,9 +315,9 @@
     },
     {
       "id": "intl-vultr-am",
-      "name": "Vultr 美洲 · 9节点",
+      "name": "Vultr 美洲 · 8节点",
       "group": "国外",
-      "desc": "洛杉矶 / 硅谷 / 西雅图 / 芝加哥 / 达拉斯 / 多伦多 / 墨西哥城 / 圣保罗 / 圣地亚哥，各 1GB。跨太平洋与美洲内陆",
+      "desc": "洛杉矶 / 硅谷 / 西雅图 / 芝加哥 / 达拉斯 / 多伦多 / 墨西哥城 / 圣保罗，各 1GB。跨太平洋与美洲内陆多点对比（圣地亚哥节点对 Range 返回 416/503，已剔除）。",
       "mode": "down",
       "downloadUrls": [
         "https://lax-ca-us-ping.vultr.com/vultr.com.1000MB.bin",
@@ -343,8 +327,7 @@
         "https://tx-us-ping.vultr.com/vultr.com.1000MB.bin",
         "https://tor-ca-ping.vultr.com/vultr.com.1000MB.bin",
         "https://mex-mx-ping.vultr.com/vultr.com.1000MB.bin",
-        "https://sao-br-ping.vultr.com/vultr.com.1000MB.bin",
-        "https://scl-cl-ping.vultr.com/vultr.com.1000MB.bin"
+        "https://sao-br-ping.vultr.com/vultr.com.1000MB.bin"
       ],
       "uploadUrls": [],
       "urlRotate": "sticky",
@@ -613,14 +596,13 @@
     },
     {
       "id": "cn-game-big",
-      "name": "游戏大分卷 · 3源",
+      "name": "游戏大分卷 · 2源",
       "group": "国内",
-      "desc": "永劫无间补丁 3.3GB / 2.0GB（网易 d90）、雷霆手游整包 1.9GB。单文件最大、适合长时段；补丁按日期命名会被清理，失效后从官网下载页重取。",
+      "desc": "永劫无间补丁 3.3GB / 2.0GB（网易 d90）。单文件最大、适合长时段；补丁按日期命名会被官方清理，失效后从官网下载页重取（雷霆整包已 404 移除）。",
       "mode": "down",
       "downloadUrls": [
         "https://d90.gdl.netease.com/publish/patch_2025-08-22-14-00_2025-09-03-18-00.yjwjp",
-        "https://d90.gdl.netease.com/publish/patch_2025-08-06-08-00_2025-08-20-15-00.yjwjp",
-        "https://atmdlf.leiting.com/full/M143678_20261121_89871795232553036.apk"
+        "https://d90.gdl.netease.com/publish/patch_2025-08-06-08-00_2025-08-20-15-00.yjwjp"
       ],
       "uploadUrls": [],
       "urlRotate": "sticky",
@@ -756,13 +738,52 @@
     },
     {
       "id": "intl-mirror",
-      "name": "海外镜像 · 2源",
+      "name": "海外镜像 · 7源",
       "group": "国外",
-      "desc": "Arch 官方镜像（Rackspace，1.25GB）与维基英文 dump（285MB）。其余海外镜像与发布物在这条链路上不通，未收录。",
+      "desc": "Arch（Rackspace）、维基英文 dump、Ubuntu 24.04.5（Canonical 官方与香港 KoDDoS 两处）、Rocky 9（Fastly）、AlmaLinux 9（Leaseweb 荷兰）、Debian 13.6（GWDG 德国）。都是按版本号或 latest 别名的固定路径；其余镜像站境内不通，未收录。",
       "mode": "down",
       "downloadUrls": [
         "https://mirror.rackspace.com/archlinux/iso/latest/archlinux-x86_64.iso",
-        "https://dumps.wikimedia.org/enwiki/latest/enwiki-latest-pages-articles1.xml-p1p41242.bz2"
+        "https://dumps.wikimedia.org/enwiki/latest/enwiki-latest-pages-articles1.xml-p1p41242.bz2",
+        "https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso",
+        "https://mirror-hk.koddos.net/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso",
+        "https://download.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9-latest-x86_64-dvd.iso",
+        "https://mirror.leaseweb.com/almalinux/9/isos/x86_64/AlmaLinux-9-latest-x86_64-dvd.iso",
+        "https://ftp.gwdg.de/pub/linux/debian/debian-cd/current/amd64/iso-cd/debian-13.6.0-amd64-netinst.iso"
+      ],
+      "uploadUrls": [],
+      "urlRotate": "sticky",
+      "switchPolicy": "failover"
+    },
+    {
+      "id": "intl-dist",
+      "name": "海外软件分发 · 6源",
+      "group": "国外",
+      "desc": "Apache Hadoop 929MB、GCC 147MB、Kubernetes 服务端 344MB、Rust 工具链 168MB、Node 92MB、PyTorch wheel 509MB。分别落在 Apache 归档、MIT、CNCF、Rust 官方、Cloudflare 与 PyPI/Fastly，版本目录永久保留。",
+      "mode": "down",
+      "downloadUrls": [
+        "https://downloads.apache.org/hadoop/common/hadoop-3.4.1/hadoop-3.4.1.tar.gz",
+        "https://ftp.gnu.org/gnu/gcc/gcc-14.2.0/gcc-14.2.0.tar.gz",
+        "https://dl.k8s.io/v1.32.0/kubernetes-server-linux-amd64.tar.gz",
+        "https://static.rust-lang.org/dist/rust-1.83.0-x86_64-unknown-linux-gnu.tar.xz",
+        "https://nodejs.org/dist/v22.11.0/node-v22.11.0.tar.gz",
+        "https://files.pythonhosted.org/packages/06/7d/57b7f46934e1148b436889e385693bfcb94ae047b3fe0b6015922e3b66f7/torch-2.15.0-cp311-cp311-manylinux_2_28_x86_64.whl"
+      ],
+      "uploadUrls": [],
+      "urlRotate": "sticky",
+      "switchPolicy": "failover"
+    },
+    {
+      "id": "intl-open-data",
+      "name": "海外公开数据 · 4源",
+      "group": "国外",
+      "desc": "Common Crawl 抓取段 1.06GB（CloudFront）、NOAA GHCN 2024 全量 CSV 1.29GB（S3 匿名 GET）、Landsat 8 单波段 GeoTIFF（GCS 公共桶）、OSM 中国区域 PBF 1.7GB（法国镜像）。归档型数据，路径基本不变。",
+      "mode": "down",
+      "downloadUrls": [
+        "https://data.commoncrawl.org/crawl-data/CC-MAIN-2024-10/segments/1707947473347.0/warc/CC-MAIN-20240220211055-20240221001055-00000.warc.gz",
+        "https://noaa-ghcn-pds.s3.amazonaws.com/csv/by_year/2024.csv",
+        "https://storage.googleapis.com/gcp-public-data-landsat/LC08/01/001/002/LC08_L1GT_001002_20160817_20170322_01_T2/LC08_L1GT_001002_20160817_20170322_01_T2_B1.TIF",
+        "https://download.openstreetmap.fr/extracts/asia/china.osm.pbf"
       ],
       "uploadUrls": [],
       "urlRotate": "sticky",
