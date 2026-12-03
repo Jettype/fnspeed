@@ -1,12 +1,12 @@
 {
   "format": "FNS_CLOUD_SOURCES",
   "version": 1,
-  "rev": "2026-11-30.1",
+  "rev": "2026-12-03.1",
   "ttlSec": 21600,
-  "issuedAt": 1796017576,
+  "issuedAt": 1796275145,
   "minAppVersion": "1.6.0-alpha",
   "mode": "replace",
-  "notice": "公共测速源，2026-11-30 海外轮次：Hetzner 两条链路不可达移出，Vultr 圣地亚哥与雷霆整包下线；新增海外软件分发 6 条、海外公开数据 4 条，海外镜像扩到 7 条",
+  "notice": "公共测速源，2026-12-03 按出海落地成本整理：南美、拉美、中东、非洲四条高成本冷门线路从主流混合组拆出，归入「冷门线路」分组，需手动选择才启用",
   "profiles": [
     {
       "id": "cn-tencent",
@@ -315,9 +315,9 @@
     },
     {
       "id": "intl-vultr-am",
-      "name": "Vultr 美洲 · 8节点",
+      "name": "Vultr 北美 · 6节点",
       "group": "国外",
-      "desc": "洛杉矶 / 硅谷 / 西雅图 / 芝加哥 / 达拉斯 / 多伦多 / 墨西哥城 / 圣保罗，各 1GB。跨太平洋与美洲内陆多点对比（圣地亚哥节点对 Range 返回 416/503，已剔除）。",
+      "desc": "洛杉矶 / 硅谷 / 西雅图 / 芝加哥 / 达拉斯 / 多伦多，各 1GB。跨太平洋与美洲内陆多点对比；南美与拉美两条成本方向不同，已拆到「冷门线路」。",
       "mode": "down",
       "downloadUrls": [
         "https://lax-ca-us-ping.vultr.com/vultr.com.1000MB.bin",
@@ -325,19 +325,31 @@
         "https://wa-us-ping.vultr.com/vultr.com.1000MB.bin",
         "https://il-us-ping.vultr.com/vultr.com.1000MB.bin",
         "https://tx-us-ping.vultr.com/vultr.com.1000MB.bin",
-        "https://tor-ca-ping.vultr.com/vultr.com.1000MB.bin",
-        "https://mex-mx-ping.vultr.com/vultr.com.1000MB.bin",
-        "https://sao-br-ping.vultr.com/vultr.com.1000MB.bin"
+        "https://tor-ca-ping.vultr.com/vultr.com.1000MB.bin"
       ],
       "uploadUrls": [],
       "urlRotate": "sticky",
       "switchPolicy": "failover"
     },
     {
+      "id": "intl-latam",
+      "name": "拉美 · 高成本绕行 · 2节点",
+      "group": "冷门线路",
+      "desc": "圣保罗（巴西）、墨西哥城，各 1GB。境内到南美、拉美没有直达海缆，流量要经美国或欧洲、非洲长距离中转，落地成本属最高一档。只在本组内启用，不在默认聚合里。",
+      "downloadUrls": [
+        "https://sao-br-ping.vultr.com/vultr.com.1000MB.bin",
+        "https://mex-mx-ping.vultr.com/vultr.com.1000MB.bin"
+      ],
+      "uploadUrls": [],
+      "mode": "down",
+      "urlRotate": "sticky",
+      "switchPolicy": "failover"
+    },
+    {
       "id": "intl-vultr-mea",
-      "name": "Vultr 中东非 · 2节点",
-      "group": "国外",
-      "desc": "特拉维夫 / 约翰内斯堡，各 1GB。国内走这两地绕路多，用来验证高延迟链路的表现",
+      "name": "中东非 · 高成本绕行 · 2节点",
+      "group": "冷门线路",
+      "desc": "特拉维夫（以色列）、约翰内斯堡（南非），各 1GB。境内到中东、非洲没有直达海缆，流量要经欧洲或印度洋长距离绕行，落地中转成本属最高一档。只在本组内启用，不在默认聚合里。",
       "mode": "down",
       "downloadUrls": [
         "https://tlv-il-ping.vultr.com/vultr.com.1000MB.bin",
