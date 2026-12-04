@@ -1,6 +1,17 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Windows（无 bash）环境下的等价打包实现，产物结构与 build.sh 逐项对齐。
+"""【已弃用】Windows（无 bash）环境下的手搓打包器。
+
+1.7.0 起打包交给官方 fnpack（`build.sh`），这个脚本**产出的包在 fnOS v1.2.1202+
+上装不上**：没有 META-INF 签名，手动安装会被校验拒绝，也收不到商店在线更新。
+保留代码只为对照旧包结构 / 排查历史包，正常发版不要用它。
+
+发布请用：`./build.sh`（默认签名，读 fnpack cert import 导入的证书），
+流程见 docs/RELEASE.md。
+
+--- 以下为原始说明，仅对 1.6.x 及更早的包结构成立 ---
+
+Windows（无 bash）环境下的等价打包实现，产物结构与 build.sh 逐项对齐。
 
 用法：
     python tools/pack_fpk.py              # 交叉编译双架构 + 打包
@@ -124,7 +135,8 @@ def make_fpk(pkg, out):
         add_dir(tf, "ui/images/", mtime)
         for name in sorted(os.listdir(os.path.join(pkg, "ui", "images"))):
             add_file(tf, os.path.join(pkg, "ui", "images", name), "ui/images/" + name, 0o644)
-        for name in ("ICON.PNG", "ICON_256.PNG", APP + ".sc"):
+        # 1.7.0 起不再有 fnspeed.sc（fnpack 白名单不收它），这里同步去掉
+        for name in ("ICON.PNG", "ICON_256.PNG"):
             add_file(tf, os.path.join(pkg, name), name, 0o644)
 
 
@@ -144,6 +156,10 @@ def write_manifest(ver, platform, checksum, out):
         seen.add(key)
         lines[i] = "%s%s=%s%s" % (key, m.group(2), m.group(3), want[key])
     missing = set(want) - seen
+    # manifest 自 1.7.0 起不再带 checksum 行（交给 fnpack 注入），这里补在末尾
+    if "checksum" in missing:
+        missing.discard("checksum")
+        lines.append("checksum%s=%s%s" % (" " * (24 - len("checksum")), " ", want["checksum"]))
     if missing:
         sys.exit("manifest 缺少字段：%s" % ", ".join(sorted(missing)))
     with open(out, "w", encoding="utf-8", newline="\n") as f:

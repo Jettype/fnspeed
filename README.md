@@ -60,7 +60,8 @@ bash build.sh
 # 产出 dist/fnspeed_x86_<VER>.fpk 与 dist/fnspeed_arm_<VER>.fpk
 ```
 
-依赖 Go ≥ 1.21、python3 + Pillow（仅用于生成图标）。无第三方 Go 依赖，不需要 `go mod download`。
+依赖 Go ≥ 1.21、python3 + Pillow（仅用于生成图标）、fnpack ≥ 1.3.4（打包与签名）。
+无第三方 Go 依赖，不需要 `go mod download`。打包与签名的细节见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 **上行压测需要接收端**：公网没有可直接写的端点，需自建 `sink/`（独立模块，含 `-rate`
 限速模拟）。默认预设里只有 `127.0.0.1:8977` 占位。

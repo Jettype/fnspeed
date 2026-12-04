@@ -87,43 +87,56 @@ python3 tools/check_frontend.py
 
 `build.sh` 的 `VER` 常量、`manifest` 的 `version`、`README.md` 顶部章节。
 
-`manifest` 里的 `version` 总是旧值也**不影响产物**——`build.sh` 会用 `sed` 覆盖它。
-所以**必须走 `build.sh` 打包**，手工 `tar` 会带错版本号。
+`build.sh` 只覆盖 manifest 的 `platform`（按架构），**不覆盖 `version`**——1.7.0 起
+manifest 是原样交给 fnpack 的，三处必须手工保持一致。manifest 与 `build.sh` 不一致时，
+`release.yml` 的版本号校验会直接失败。
 
 ## 打包
 
 ```bash
-./build.sh
+./build.sh             # 默认签名，读 fnpack cert import 导入的开发者证书
+./build.sh --nosign    # 不签名，仅本地调试 / CI 用，产物不可分发
 # 产出 dist/fnspeed_x86_<VER>.fpk 与 dist/fnspeed_arm_<VER>.fpk
 ```
 
-依赖 Go ≥ 1.21、python3 + Pillow（仅用于生成图标）。产出的 `.fpk` 不要提交进仓库，
-挂到 Release 资产上。
+依赖 Go ≥ 1.21、python3 + Pillow（仅用于生成图标）、fnpack ≥ 1.3.4（打包与签名）。
+缺少 fnpack 或没有导入证书时，脚本会直接失败并提示，不会产出半成品。
+
+1.7.0 起打包交给官方 fnpack：它负责生成 `app.tgz`、写入 manifest 的 `checksum`，
+并追加 `META-INF/{signature.json,checksums.json,developer.crt}`。fnOS v1.2.1202 起
+手动安装会校验签名，**手搓 tar 的包装不上**，别绕开这条链。
+
+产出的 `.fpk` 不要提交进仓库，挂到 Release 资产上。
 
 注意 `build.sh` 有副作用：会重写 `ICON.PNG` / `ICON_256.PNG` / `ui/icon.png`，
 并往 `sink/` 写一份二进制。提交前用 `git status` 确认没有把意外的图标改动带进来。
 
 ## 发版
 
-打 tag 即发版，CI 自动打包并挂到 Release 上（`.github/workflows/release.yml`）：
+CI（`.github/workflows/release.yml`）只做**打包完整性自检**，不再产出 Release 资产——
+它没有开发者证书，签出来的 `--nosign` 包分发不了。签名包在本机构建后手动上传。
+完整步骤与踩坑记录见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ```bash
-# 1. 改 build.sh 的 VER 与 manifest 的 version（两处必须一致），CHANGELOG 顶部加一节
-# 2. 先推 main，等 CI 跑绿
+# 1. 改 build.sh 的 VER、manifest 的 version（两处必须一致），CHANGELOG 顶部加一节
+# 2. 本机 ./build.sh，确认产物里有 META-INF
+# 3. 先推 main，等 CI 跑绿
 git push origin main
-# 3. 再单独打 tag 推上去
-git tag -a v1.6.0 -m "fnspeed 1.6.0"
-git push origin v1.6.0
+# 4. 再单独打 tag 推上去
+git tag -a v1.7.0 -m "fnspeed 1.7.0"
+git push origin v1.7.0
+# 5. 等 release workflow 绿，再把本机 dist/*.fpk 挂到对应 Release
 ```
 
 **不要把 tag 和 main 同批推**（`git push --tags`）：改动过 `release.yml` 的那次提交，
-GitHub 处理 tag 事件时 workflow 还没索引完，打包不会触发。分开推永远是对的。
+GitHub 处理 tag 事件时 workflow 还没索引完，自检不会触发。分开推永远是对的。
 
 tag 与 `build.sh` 的 `VER` 不一致时流程会直接失败，不会产出名字和内容对不上的包。
 workflow 还会独立复核：manifest 的 version/platform、manifest 声明的 checksum 是否
-等于 `app.tgz` 实际 md5、包内必备条目是否齐全、内嵌程序是否为 64 位 ELF。
+等于 `app.tgz` 实际 md5、包内必备条目是否齐全、内嵌程序是否为 64 位 ELF，
+以及 CI 产物里不该出现 `META-INF`（出现了说明证书混进了 CI）。
 
-需要重发某个已有 tag 时，用 Actions 页面的 `workflow_dispatch` 手动指定 tag，
+需要重跑某个已有 tag 的自检时，用 Actions 页面的 `workflow_dispatch` 手动指定 tag，
 不要 `git tag -f` 后强推——那样会让别人的克隆里出现分裂历史。
 
 ## 免责

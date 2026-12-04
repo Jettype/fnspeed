@@ -15,7 +15,7 @@
 | 项 | 现状 |
 |---|---|
 | 监听地址 | 只绑 `127.0.0.1:8976`（可选再加一个 Unix Socket），**不监听 `0.0.0.0`** |
-| 对外入口 | 仅经 fnOS 统一网关，`fnspeed.sc` 里 `port_forward="no"`，`manifest` 里 `checkport=false` |
+| 对外入口 | 仅经 fnOS 统一网关，`config/resource` 不声明端口规则（1.7.0 起），`manifest` 里 `checkport=false` |
 | 直连路径 | 没有 `http://<NAS-IP>:8976` 这条路 —— 应用中心「不监听公网端口」的硬性要求 |
 | 额外校验 | 每个 handler 前面还有一层本机回环校验，防止同机其它进程借壳访问 |
 | 运行身份 | `config/privilege` 声明 `run-as: package`，以应用包身份运行，不是 root |

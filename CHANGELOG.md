@@ -6,6 +6,32 @@
 设计与实现细节见 [docs/DESIGN.md](docs/DESIGN.md)。云配置的接口与数据格式见
 [docs/CLOUD.md](docs/CLOUD.md)。
 
+## 1.7.0 — 2026-12-04
+
+打包链路切换版。功能与 1.6.2 一致，改动全在「包怎么打出来」这一层。
+
+**背景**：fnOS v1.2.1202（2026-12-03 发布）起，手动安装会校验 fpk 签名，且只有签名通过的包
+才能继续接收商店的在线更新推送。此前 `build.sh` 是 `tar czf` 手搓 fpk，没有 `META-INF`，
+在 1.2.1202 之后的系统上会装不上。
+
+**打包改为官方 fnpack**：`build.sh` 不再自己拼 tar，而是在 `.build/pkg-<arch>/` 下摆出 fnpack
+工程（`app/` 就是安装后的 `target/`），由 fnpack 生成 `app.tgz`、写入 manifest 里的 `checksum`、
+并追加 `META-INF/{signature.json,checksums.json,developer.crt}`。签名默认开启，读 `fnpack cert
+import` 导入的开发者证书；CI 用 `--nosign`。
+
+**移除 `fnspeed.sc` 与 `port-config`**：fnpack 只打包白名单路径，根目录的 `.sc` 会被静默丢弃
+（即使 `config/resource` 里声明了 `port-config.protocol-file` 也不复制）。该文件只声明了
+`port_forward="no"`，本来就不产生防火墙规则 —— 服务只绑 `127.0.0.1`、经统一网关的 Unix
+socket 访问，不需要端口声明。因此 `config/resource` 里的 `port-config` 段一并删除，审核口径
+改为「不声明端口规则」而非「声明了不转发」。
+
+**发布流程变化**：CI 不再把 fpk 挂到 Release 上 —— 它没有证书，只能产出不可分发的调试包。
+签名包在本机构建，再手动上传到对应 Release。步骤见 [docs/RELEASE.md](docs/RELEASE.md)。
+
+**已知行为变化**：包内不再有顶层 `ui/` 目录（fnpack 白名单不含它），桌面入口只在
+`app.tgz` 里的 `target/ui/config`——这本来才是应用中心实际读取的位置；`config/` 会被
+fnpack 额外复制一份进 `app.tgz`，属官方行为。
+
 ## 1.6.2 — 2026-11-30
 
 界面重构版。视觉语言定为「印刷仪表板 + 技术制图」，四条硬规则写在样式表开头：

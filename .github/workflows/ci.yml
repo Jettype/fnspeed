@@ -131,17 +131,28 @@ jobs:
       - name: 安装 Pillow（build.sh 生成图标需要）
         run: python3 -m pip install --quiet pillow
 
-      - name: 打包
-        run: ./build.sh
+      # 打包自 1.7.0 起交给官方 fnpack：它负责 app.tgz、manifest 里的 checksum
+      # 以及签名。CI 没有开发者证书，只能显式 --nosign（默认是签名模式）。
+      - name: 安装 fnpack
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /usr/local/bin/fnpack \
+            https://static2.fnnas.com/fnpack/fnpack-1.3.4-linux-amd64
+          chmod +x /usr/local/bin/fnpack
+          fnpack --help | head -3
 
-      # 这一条不过，装到 NAS 上就是应用中心点不开
-      - name: 校验 app.tgz 内含 ui/config
+      - name: 打包（不签名）
+        run: ./build.sh --nosign
+
+      # 这一条不过，装到 NAS 上就是应用中心点不开。
+      # app.tgz 现在由 fnpack 生成且不再落在 .build/ 下，只能从产物里取。
+      - name: 校验 app.tgz 内含 ui/config 与程序本体
         run: |
           set -e
-          for arch in amd64 arm64; do
-            if ! tar tzf .build/app-$arch.tgz | grep -qE '^\./(ui/config|target/ui/config)$'; then
-              echo "app-$arch.tgz 里没有 ui/config，装上去会白屏"
-              tar tzf .build/app-$arch.tgz
+          for f in dist/*.fpk; do
+            if ! tar xzOf "$f" app.tgz | tar tzf - | grep -qE '^(\./)?ui/config$'; then
+              echo "$f 的 app.tgz 里没有 ui/config，装上去会白屏"
+              tar xzOf "$f" app.tgz | tar tzf -
               exit 1
             fi
           done

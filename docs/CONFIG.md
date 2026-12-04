@@ -13,10 +13,8 @@
 
 ```
 fnspeed/
-├── manifest                    # appname/version/service_port/checksum
-├── app.tgz                     # 由 build.sh 生成，解压后落位 target/fnspeed
-├── build.sh                    # 双架构编译 + 打包（注入 checksum）
-├── fnspeed.sc                  # 端口声明（仅 8976，port_forward=no：走网关不开端口）
+├── manifest                    # appname/version/service_port；checksum 由 fnpack 写入
+├── build.sh                    # 双架构编译 + 调 fnpack 打包并签名
 ├── ICON.PNG / ICON_256.PNG     # 64x64 / 256x256
 ├── cmd/                        # 生命周期脚本（飞牛规范要求 main）
 │   ├── common                  # 公用变量与启停函数
@@ -27,7 +25,7 @@ fnspeed/
 │   └── config_init   config_callback
 ├── config/
 │   ├── privilege               # run-as: package
-│   └── resource                # port-config.protocol-file -> fnspeed.sc
+│   └── resource                # systemd-unit（1.7.0 起不含 port-config）
 ├── ui/
 │   ├── config                  # 桌面入口（iframe + gatewaySocket 统一网关）
 │   └── images/icon_{64,256}.png

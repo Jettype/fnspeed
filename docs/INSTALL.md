@@ -33,12 +33,16 @@ cat /tmp/fpk/manifest          # 核对 appname / platform / service_port
 
 端口选 **8976**，刻意避开常见的 8876（qBittorrent WebUI 默认占用其同一网段端口）与 8080/8096 等媒体服务端口。
 
-服务只绑 `127.0.0.1:8976`，因此 `manifest` 里 `checkport = false`、`fnspeed.sc` 里 `port_forward="no"`
-—— 这两项都是给「需要从局域网直连端口」的应用准备的，本项目走网关，不需要，留在开启状态会被审核判为
-「监听公网端口」。
+服务只绑 `127.0.0.1:8976`，因此 `manifest` 里 `checkport = false`，`config/resource` 里也不再声明
+`port-config` —— 那一项是给「需要从局域网/公网直连端口」的应用准备的，本项目走统一网关的 Unix socket，
+不需要，声明了反而会被审核判为「监听公网端口」。
 
-要改端口需同步改三处：`manifest` 的 `service_port`、`fnspeed.sc` 的 `src/dst.ports`、`cmd/common` 的 `PORT`。
+要改端口需同步改两处：`manifest` 的 `service_port`、`cmd/common` 的 `PORT`。
 `ui/config` 的 `port` 保持空字符串（网关模式不读这个字段）。
+
+> 1.7.0 起 `fnspeed.sc` 已从仓库移除。fnpack 只打包白名单路径（`app/`、`cmd/`、`config/`、
+> `wizard/`、manifest、图标），根目录的 `.sc` 会被静默丢弃；而它本来也只声明了
+> `port_forward="no"`，不产生实际防火墙规则。详见 [RELEASE.md](RELEASE.md)。
 
 ## 3. 桌面入口：为什么用网关模式
 
@@ -186,14 +190,16 @@ bash build.sh
 
 产出 `dist/fnspeed_x86_<VER>.fpk` 与 `dist/fnspeed_arm_<VER>.fpk`。
 
-依赖 Go ≥ 1.21、python3 + Pillow（仅用于生成图标）。无第三方 Go 依赖，不需要 `go mod download`。
+依赖 Go ≥ 1.21、python3 + Pillow（仅用于生成图标）、fnpack ≥ 1.3.4（打包与签名）。
+无第三方 Go 依赖，不需要 `go mod download`。
 
-脚本会依次：生成图标 → 交叉编译 sink → 分别编译 amd64/arm64 → 打 app.tgz → 改 manifest 的
-`platform` 并注入 `checksum`（app.tgz 的 md5）→ 打 .fpk。
+脚本会依次：生成图标 → 交叉编译 sink → 分别编译 amd64/arm64 → 在 `.build/pkg-<arch>/` 下摆出
+fnpack 工程（`app/` 就是安装后的 `target/`）→ 改 manifest 的 `platform` → 由 fnpack 生成
+`app.tgz`、写入 `checksum`（app.tgz 的 md5）并签名。
 
-包结构按 fnOS 规范强制包含：`manifest`、`app.tgz`、`cmd/`（含 `main`）、`config/`（`privilege` +
-`resource`，后者用 `port-config.protocol-file` 指向 `fnspeed.sc` 才会放行端口）、`ui/config`
-桌面入口、`ui/images/{64,256}.png`、根图标、`fnspeed.sc`。缺任意一项，应用中心会报「应用数据包不完整」。
+包结构由 fnpack 决定，包含：`manifest`、`app.tgz`、`cmd/`（含 `main`）、`config/`（`privilege` +
+`resource`）、根图标，签名后另有 `META-INF/{signature.json,checksums.json,developer.crt}`。
+桌面入口 `ui/config` 在 `app.tgz` 里（即安装后的 `target/ui/config`）。缺 `ui/config` 桌面点不开。
 
 > `build.sh` 有副作用：会重写三个图标文件并往 `sink/` 写一份二进制。提交前用 `git status` 确认。
 

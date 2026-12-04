@@ -21,7 +21,7 @@
 | # | 官方规则 | fnspeed 落点 | 核对方式 |
 |---|---|---|---|
 | 1 | root 权限应用无法上架 | `config/privilege` 用 `"run-as": "package"` | `cat config/privilege` |
-| 2 | 鉴权优先接入统一网关、不监听公网端口 | `main.go` 绑 `127.0.0.1:8976`；`ui/config` 用 `gatewaySocket`；`checkport = false`；`fnspeed.sc` 的 `port_forward="no"` | `grep Addr src/main.go`、`grep checkport manifest` |
+| 2 | 鉴权优先接入统一网关、不监听公网端口 | `main.go` 绑 `127.0.0.1:8976`；`ui/config` 用 `gatewaySocket`；`checkport = false`；`config/resource` 不声明 `port-config`（1.7.0 起移除，包内也不再含 `.sc`） | `grep Addr src/main.go`、`grep checkport manifest`、`grep port-config config/resource` |
 | 3 | platform 取值与提交前自测 | 双包：`platform = x86` / `arm` | 两个包分别 `tar xzOf ... manifest` |
 | 4 | 文件读写接口需校验路径安全 | 只写自己的 `etc/` 与 `var/`，不接受用户传入路径，不读写 NAS 用户目录 | `grep -n 'filepath.Join\|WriteFile' src/store.go` |
 | 5 | 付费内容需在介绍首行声明 | 无付费，不适用 | — |
