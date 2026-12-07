@@ -4,7 +4,12 @@ CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$CMD_DIR/common"
 
 # 1. 可执行权限（app.tgz 解压后可能丢掉 x 位）
-[ -f "$BIN" ] && chmod 755 "$BIN" 2>/dev/null
+#    这里必须失败即报：没有二进制的包「装上了也起不来」，而用户只会看到一个空弹窗。
+if [ ! -f "$BIN" ]; then
+    die "安装包缺少可执行文件：$BIN"
+    exit 1
+fi
+chmod 755 "$BIN" 2>/dev/null || { die "无法设置可执行权限：$BIN"; exit 1; }
 
 # 2. 配置初始化交给程序自己：首次启动时写入内置测速预设 + 空用户区
 #    （etc/builtin.json + etc/user.json）。不要在这里预先造文件：

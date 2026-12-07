@@ -175,6 +175,40 @@ func TestStartDoesNotExceedCap(t *testing.T) {
 	}
 }
 
+// TestPinEndpointWorksWithoutGlobalRegion 守的是「端点级定向不能凭空失效」。
+//
+// 缺陷现场：全局「测速位置」留空、线路偏好也不是海外时，SetPinMode 不会建解析器，
+// 于是 pinEndpoint 里 `if e.resolver == nil { return }` 直接把端点自己的 PinRegion
+// 丢掉 —— 既不按该位置定向，也不在端点行上留任何 pinRegion / pinWarn，
+// 用户看到的就是「明明给这条源指定了位置，却什么都没发生」。
+//
+// 用 IP 字面量做目标：解析路径在拨号前就返回「该源直接写死 IP」，
+// 全程不发网络请求，用例可离线跑。
+func TestPinEndpointWorksWithoutGlobalRegion(t *testing.T) {
+	st := NewStats()
+	st.Reset()
+	p := &Profile{
+		ID:                "pin-endpoint-only",
+		Mode:              "down",
+		DownloadEndpoints: []Endpoint{{URL: "http://192.0.2.1/x.bin", PinRegion: "gd-ct"}},
+	}
+	e := NewEngine(p, st, "") // 全局测速位置留空，只靠端点自己的 PinRegion
+
+	us := &URLState{EP: p.DownloadEndpoints[0], Kind: "download", Mode: ModeStream, Status: StatusUnknown}
+	e.pinEndpoint(us)
+
+	pi := us.pin.Load()
+	if pi == nil {
+		t.Fatal("端点写了 pinRegion=gd-ct，却没有得到任何定向结果：定向被静默丢弃了")
+	}
+	if pi.region == "" {
+		t.Fatalf("pinRegion 为空，界面上看不出这条源要打哪个节点（pin=%+v）", *pi)
+	}
+	if want := "该源直接写死 IP，没有可调度的节点"; pi.warn != want {
+		t.Fatalf("pinWarn = %q，期望 %q", pi.warn, want)
+	}
+}
+
 // TestWaitClosesEngine 守的是「Wait 返回之后引擎必死」。
 //
 // Wait 原先只等 wg、不关 ctx。一旦出现「wg 自然归零但 ctx 还活着」的情形，

@@ -3,7 +3,11 @@
 CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$CMD_DIR/common"
 
-[ -f "$BIN" ] && chmod 755 "$BIN" 2>/dev/null
+if [ ! -f "$BIN" ]; then
+    die "升级包缺少可执行文件：$BIN"
+    exit 1
+fi
+chmod 755 "$BIN" 2>/dev/null || { die "无法设置可执行权限：$BIN"; exit 1; }
 
 # 这里曾经会写 etc/profiles.json —— 那是 1.5.0 及以前的合并配置格式。
 # 1.5.1 起改成 builtin.json + user.json，程序启动时如果发现 user.json 缺失

@@ -239,6 +239,9 @@ type Engine struct {
 	// 让 CDN 把「海外解析器」当成客户端来源，从而交出海外节点。
 	prefer   string
 	resolver *pinResolver
+	// resolverOnce 按需建解析器：端点级 pinRegion 也要能用，而那时
+	// SetPinMode 未必给过全局测速位置。once 保证只建一个，且并发安全。
+	resolverOnce sync.Once
 
 	stopOnce sync.Once
 	stopMu   sync.Mutex
@@ -290,9 +293,16 @@ func NewEngine(p *Profile, st *Stats, region string) *Engine {
 func (e *Engine) SetPinMode(region, prefer string) {
 	e.region = region
 	e.prefer = prefer
-	if (region != "" || prefer != "") && e.resolver == nil {
-		e.resolver = NewPinResolver()
+	if region != "" || prefer != "" {
+		e.ensureResolver()
 	}
+}
+
+// ensureResolver 按需创建解析器。端点级 pinRegion 可能在没有全局测速位置时
+// 单独要求定向，这时 SetPinMode 不会建解析器，必须在这里补上；并发调用安全。
+func (e *Engine) ensureResolver() *pinResolver {
+	e.resolverOnce.Do(func() { e.resolver = NewPinResolver() })
+	return e.resolver
 }
 
 // Prepare 并发预检所有端点，按结果填入 Mode/Status。
@@ -381,9 +391,9 @@ func (e *Engine) pinEndpoint(st *URLState) {
 		}
 		return
 	}
-	if e.resolver == nil {
-		return
-	}
+	// 端点自己指定的 region 也要能生效：没被 SetPinMode 建过解析器时在这里补上。
+	// 只有走到这里（确实有 region）才建，纯粹「没要求定向」的源不建。
+	r := e.ensureResolver()
 	u, err := url.Parse(st.EP.URL)
 	if err != nil || u.Hostname() == "" {
 		return
@@ -394,7 +404,7 @@ func (e *Engine) pinEndpoint(st *URLState) {
 		return
 	}
 	host := u.Hostname()
-	ip, err := e.resolver.Resolve(e.ctx, host, region)
+	ip, err := r.Resolve(e.ctx, host, region)
 	if err != nil {
 		st.pin.Store(&pinInfo{region: label, warn: "定向解析失败，已回落就近节点"})
 		return
@@ -409,9 +419,9 @@ func (e *Engine) pinEndpoint(st *URLState) {
 
 // pinOverseas 是「海外优先」的解析路径：不带 ECS，用海外公共 DNS。
 func (e *Engine) pinOverseas(st *URLState) {
-	if e.resolver == nil {
-		return
-	}
+	// 走到这里说明 prefer 就是 overseas，解析器本来就得有：走 ensureResolver，
+	// 既补上「只设偏好、没走 SetPinMode」的情况，也避免与 once 里的写入抢读。
+	r := e.ensureResolver()
 	u, err := url.Parse(st.EP.URL)
 	if err != nil || u.Hostname() == "" {
 		return
@@ -424,7 +434,7 @@ func (e *Engine) pinOverseas(st *URLState) {
 	if isLocalHost(host) {
 		return // 内网目标没有 CDN 可言，别去外网解析
 	}
-	ip, via, err := e.resolver.ResolveOverseas(e.ctx, host)
+	ip, via, err := r.ResolveOverseas(e.ctx, host)
 	if err != nil {
 		st.pin.Store(&pinInfo{region: "海外优先", warn: "海外解析失败（本机 DNS 仍可用），已回落就近"})
 		return
@@ -929,8 +939,9 @@ func (e *Engine) downloadLoop(s *stream) {
 		region = e.region
 	}
 	var resolve *pinResolver
-	if e.resolver != nil && (region != "" || e.prefer != "") {
-		resolve = e.resolver
+	if region != "" || e.prefer != "" {
+		// 端点级 region 也走这里：解析器可能还没被 SetPinMode 建过。
+		resolve = e.ensureResolver()
 	}
 	client := newTransferClient(resolve, region, e.prefer)
 	buf := make([]byte, readBufSize)

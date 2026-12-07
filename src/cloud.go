@@ -46,7 +46,7 @@ import (
 
 // appVersion 由 build.sh 用 -ldflags "-X main.appVersion=$VER" 注入，
 // 保证二进制自检的版本号与 manifest 永远一致。
-var appVersion = "1.6.2"
+var appVersion = "1.7.0"
 
 const (
 	// cloudFormat 是远端清单的 format 标识，写错一个字整份拒绝。
@@ -890,6 +890,20 @@ func versionAtLeast(cur, min string) bool {
 			return c.num[i] > mn.num[i]
 		}
 	}
+	// 三元组相同：先比修订号（1.7.0-2 > 1.7.0 > 1.7.0-alpha）。
+	if c.hasRev || mn.hasRev {
+		cr, mr := 0, 0
+		if c.hasRev {
+			cr = c.rev
+		}
+		if mn.hasRev {
+			mr = mn.rev
+		}
+		if cr != mr {
+			return cr > mr
+		}
+		// 修订号也相同，再退回预发布比较（正常不会同时出现）。
+	}
 	if c.pre == mn.pre {
 		return true
 	}
@@ -904,7 +918,12 @@ func versionAtLeast(cur, min string) bool {
 
 type semver struct {
 	num [3]int
+	// pre 是字母类预发布标识（如 1.6.0-alpha），语义化比较时低于同号正式版。
 	pre string
+	// rev 是纯数字修订号（如 1.7.0-2）。fnOS 的版本格式是 x.y.z[-r]，这里的 r
+	// 是「同一版本的修订」，必须比同号正式版新，而不是像预发布那样更旧。
+	rev    int
+	hasRev bool
 }
 
 // truncRunes 按字符截断。云端清单里全是中文字段，按字节切会把最后一个字切成
@@ -921,7 +940,13 @@ func parseVersion(s string) semver {
 	var out semver
 	s = strings.TrimSpace(s)
 	if i := strings.IndexAny(s, "-+"); i >= 0 {
-		out.pre = s[i+1:]
+		suffix := s[i+1:]
+		// 纯数字后缀按修订号处理（fnOS 的 x.y.z-r）；字母后缀仍按预发布。
+		if n, err := strconv.Atoi(suffix); err == nil && suffix != "" {
+			out.rev, out.hasRev = n, true
+		} else {
+			out.pre = suffix
+		}
 		s = s[:i]
 	}
 	parts := strings.Split(s, ".")

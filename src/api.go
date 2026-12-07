@@ -351,6 +351,14 @@ func (a *App) handleStart(w http.ResponseWriter, r *http.Request) {
 	a.mu.Unlock()
 
 	p := a.buildProfile(req)
+	// 前端在端点已落盘时会省略 downloadUrls/uploadUrls（只传 profileId），
+	// 所以上面那条只校验显式传入 URL 的检查挡不住配置集里的超限端点。这里按
+	// 最终生效的端点总数再兜一次。
+	if n := len(p.DownloadEndpoints) + len(p.UploadEndpoints); n > maxEndpoints {
+		writeErr(w, http.StatusBadRequest,
+			fmt.Sprintf("单次任务的端点上限是 %d 条（当前 %d 条）", maxEndpoints, n))
+		return
+	}
 	if len(p.DownloadEndpoints) == 0 && len(p.UploadEndpoints) == 0 {
 		writeErr(w, http.StatusBadRequest, "没有可用的端点，请先填入目标 URL")
 		return

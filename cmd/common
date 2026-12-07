@@ -28,6 +28,18 @@ log() {
     return 0
 }
 
+# die 把「用户能看懂的原因」写进 TRIM_TEMP_LOGFILE 再返回失败。
+# fnOS 会在安装/启动/升级弹窗里展示这个文件的内容；只写自己的 app.log，
+# 用户看到的就只有一个空弹窗（1.7.0-1 之前安装失败时就是这样）。
+die() {
+    local msg="fnspeed: $*"
+    echo "[$(date '+%F %T')] $msg" >>"$LOGFILE" 2>/dev/null
+    if [ -n "${TRIM_TEMP_LOGFILE:-}" ]; then
+        printf '%s\n' "$msg" >>"$TRIM_TEMP_LOGFILE" 2>/dev/null
+    fi
+    return 1
+}
+
 is_running() {
     local p
     [ -f "$PIDFILE" ] || return 1
@@ -96,7 +108,7 @@ start_app() {
     rm -f "$PIDFILE" "$SOCK" "$STOPFLAG"
     rotate_log
     make_runner
-    cd "$TARGET" || return 1
+    cd "$TARGET" || { die "无法进入应用目录：$TARGET"; return 1; }
     setsid bash "$RUNNER" </dev/null >>"$LOGFILE" 2>&1 &
     echo $! >"$PIDFILE"
 

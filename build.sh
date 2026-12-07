@@ -78,6 +78,8 @@ build_pkg() {
   # -X 把版本号注入二进制：运行时用它做云端清单的 minAppVersion 比对，
   # 也省得界面上再维护第三份版本号。
   mkdir -p "$proj/app/ui/images" "$proj/cmd" "$proj/config"
+  # 官方打包检查要求 wizard/ 存在；空目录即可（fnpack create 生成的就是空目录）
+  mkdir -p "$proj/wizard"
   ( cd "$SRC" && GOOS=linux GOARCH=$arch CGO_ENABLED=0 \
       go build -trimpath \
         -ldflags="-s -w -X main.appVersion=$VER" \
@@ -118,16 +120,23 @@ build_pkg() {
   mv "$proj/$APP.fpk" "$out"
 
   # 兜底自检：这三条任一不成立，包就是废的，没必要等装到 NAS 上才发现
-  local entries
-  entries=$(tar tzf "$out")
-  printf '%s\n' "$entries" | grep -qx 'manifest'   || { echo "缺少 manifest" >&2; exit 1; }
-  printf '%s\n' "$entries" | grep -qx 'app.tgz'    || { echo "缺少 app.tgz" >&2; exit 1; }
+  # 注意：不要写成 `tar tzf ... | grep -q`。set -o pipefail 下 grep -q 命中即退出，
+  # 上游 tar 收到 SIGPIPE 返回非 0，管道整体被判失败 —— 曾两次误报「缺少 ui/config」。
+  # 先落临时文件，再对文件 grep，既没有 SIGPIPE，也能重复检查。
+  # 写到 $BUILD 下而不是 mktemp：本脚本不做逐文件删除（部分环境对 rm 有安全策略），
+  # 这个文件随下次 `rm -rf "$BUILD"` 一并清掉。
+  local entries="$BUILD/entries-$arch.txt"
+  tar tzf "$out" >"$entries" || { echo "无法列出包内容" >&2; exit 1; }
+  grep -qx 'manifest' "$entries"   || { echo "缺少 manifest" >&2; exit 1; }
+  grep -qx 'app.tgz' "$entries"    || { echo "缺少 app.tgz" >&2; exit 1; }
   if [ -z "$SIGN_ARGS" ]; then
-    printf '%s\n' "$entries" | grep -qx 'META-INF/signature.json' \
+    grep -qx 'META-INF/signature.json' "$entries" \
       || { echo "未签名（fnpack 里没有已导入的开发者证书？）" >&2; exit 1; }
   fi
   # fnpack 打的 app.tgz 条目不带 ./ 前缀（自己 tar 时带），两种都接受
-  tar xzOf "$out" app.tgz | tar tzf - | grep -qE '^(\./)?ui/config$' \
+  tar xzOf "$out" app.tgz | tar tzf - >"$entries" \
+    || { echo "无法列出 app.tgz 内容" >&2; exit 1; }
+  grep -qE '^(\./)?ui/config$' "$entries" \
     || { echo "app.tgz 里没有 ui/config，装上去桌面点不开" >&2; exit 1; }
 
   echo "    产出 $out ($(du -h "$out" | cut -f1))"

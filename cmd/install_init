@@ -3,7 +3,7 @@
 CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$CMD_DIR/common"
 
-mkdir -p "$VAR" "$ETC" "$BASE/home" 2>/dev/null
+mkdir -p "$VAR" "$ETC" "$BASE/home" 2>/dev/null || { die "创建应用目录失败：$VAR / $ETC"; exit 1; }
 chmod 755 "$BASE" 2>/dev/null
 log "install_init 完成"
 exit 0

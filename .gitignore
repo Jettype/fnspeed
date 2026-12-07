@@ -2,6 +2,8 @@
 .build/
 dist/
 *.fpk
+# 前端构建器 --out 覆盖时自动留下的备份
+src/web/*.bak
 
 # 编译出的二进制（build.sh 会往 sink/ 写一份）
 sink/fnspeed-sink
