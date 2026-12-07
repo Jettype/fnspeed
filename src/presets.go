@@ -72,9 +72,11 @@ const (
 	// 这一批的意义在于换掉了「一家供应商多个镜像」的写法：
 	// 之前海外组 34 条里有 23 条是 Vultr、17 条是 DataPacket，
 	// 同一家抖一下整组跟着抖，看着就像「海外源全挂」。
-	uKernelFastly = "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.6.tar.xz"            // 133MB · Fastly · 6.8MB/s
-	uDockerCF     = "https://download.docker.com/linux/static/stable/x86_64/docker-24.0.7.tgz" // 62MB · AWS CloudFront · 5.8MB/s
-	uGoGoogle     = "https://dl.google.com/go/go1.22.0.linux-amd64.tar.gz"                     // 66MB · Google · 17MB/s
+	uKernelFastly = "https://cdn.kernel.org/pub/linux/kernel/v6.x/linux-6.6.tar.xz" // 133MB · Fastly · 6.8MB/s
+	// download.docker.com 2026-12-07 从境内已完全不可达（连接被重置 / 无解析结果），
+	// 换成同在 CloudFront 上的 AWS CLI 官方包（响应头带 X-Amz-Cf-Id，支持 Range）。
+	uAwsCliCF = "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" // 73MB · AWS CloudFront
+	uGoGoogle = "https://dl.google.com/go/go1.22.0.linux-amd64.tar.gz"     // 66MB · Google · 17MB/s
 	// Hetzner 新加坡/美东两条 2026-11-30 连测 3 次均为「响应头未收全即关闭」，已从清单与兜底里一并移除；
 	// 聚合组的第 8 条改用 Canonical 官方源，保持「八条源、七家厂商」的跨厂商结构。
 	uUbuntu2404 = "https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso" // 3.9GB · Canonical 官方源
@@ -128,12 +130,12 @@ func DefaultPresets() []Profile {
 			[]string{uVultrDE}, nil),
 		presetProfile("intl-fastly", "国外", "Fastly · kernel.org", "133MB Linux 内核源码，走 Fastly 自有骨干，支持 Range。文件带版本号，旧链接不随上游发版失效", "down",
 			[]string{uKernelFastly}, nil),
-		presetProfile("intl-cloudfront", "国外", "AWS CloudFront · docker", "62MB docker 静态包，CloudFront 边缘分发，按客户端 IP 调度节点", "down",
-			[]string{uDockerCF}, nil),
+		presetProfile("intl-cloudfront", "国外", "AWS CloudFront · awscli", "AWS CLI 官方包 73MB，CloudFront 边缘分发，按客户端 IP 调度节点", "down",
+			[]string{uAwsCliCF}, nil),
 		presetProfile("intl-google", "国外", "Google CDN · golang", "66MB Go 发行包，Google 自有 CDN（dl.google.com，国内可达）", "down",
 			[]string{uGoGoogle}, nil),
 		presetProfile("intl-multi", "国外", "海外八源聚合 ⭐", "Cloudflare+OVH+Vultr 日/新+Fastly+CloudFront+Google+Ubuntu 官方，八条源、七家不同厂商，单家抖动不拖垮全局", "down",
-			[]string{uCF, uOVH, uVultrJP, uVultrSG, uKernelFastly, uDockerCF, uGoGoogle, uUbuntu2404}, nil),
+			[]string{uCF, uOVH, uVultrJP, uVultrSG, uKernelFastly, uAwsCliCF, uGoGoogle, uUbuntu2404}, nil),
 
 		// ---------------- 上传 ----------------
 		presetProfile("up-cf", "上传", "Cloudflare 上传", "公共可写端点，无需自建接收端，直接测上行", "up",

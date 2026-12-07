@@ -12,7 +12,7 @@ https://raw.githubusercontent.com/Jettype/fnspeed/main/cloud/sources.json
 ```
 
 填进侧栏「云端源」即可（命令行是 `POST /api/settings` 的 `cloudEndpoint`）。
-现在 48 个配置集 / 189 条端点（`rev` = 2026-12-03.1）。**标了速度的都是用 fnspeed 自己真跑出来的**
+现在 50 个配置集 / 208 条端点（`rev` = 2026-12-07.1）。**标了速度的都是用 fnspeed 自己真跑出来的**
 （并发 2–8、8–10 秒，测试环境出口带宽明显高于表里所有峰值），不是探活就算过。
 **速度只写在本文件里，不进配置集的 `desc`** —— `desc` 会直接显示在应用里，写死一个数字会被当成承诺，
 换个时段、换个出口就是另一回事，反而误导人。`desc` 只写：文件是什么、多大、哪个 CDN、失效风险、怎么重取。
@@ -24,10 +24,56 @@ https://raw.githubusercontent.com/Jettype/fnspeed/main/cloud/sources.json
 
 | 分组 | 内容 |
 |---|---|
-| 国内 | 腾讯 4 / 阿里 6 / 迅雷 2 / 苹果 1 / 鹰角 1 / 十四源聚合 14 / **百度 3** / 其他厂商 2 / **移动 7 / 联通 6 / 电信 6** / **办公影音 6 / 开源镜像 6 / 游戏大分卷 2** / 微软 2 · B站 5 · 字节 1 / **米哈游 6 · 库洛 2 · 完美 1 · 网易 1** / 大文件补充 3 |
-| 国外 | Cloudflare / OVH / Vultr 单点 4 / Fastly · CloudFront · Google 3 / **海外八源聚合 8** / Vultr 亚太 5·欧洲 7·北美 6 / **DataPacket 东京 1·欧洲 9·北美 7 / 10GB 档 5 / LibreSpeed 11 / 海外镜像 7 / 海外软件分发 6 / 海外公开数据 4** |
+| 国内 | 腾讯 4 / 阿里 6 / 迅雷 2 / 苹果 1 / 鹰角 1 / 十四源聚合 14 / **百度 3** / 其他厂商 2 / **移动 7 / 联通 6 / 电信 6** / **办公影音 6 / 开源镜像 11 / 游戏大分卷 2** / 微软 2 · B站 5 · 字节 1 / **米哈游 6 · 库洛 2 · 完美 1** / 大文件补充 3 |
+| 国外 | Cloudflare / OVH / Vultr 单点 4 / Fastly · CloudFront · **Google 3** / **Akamai 1 · Cloudflare 边缘 1 · 微软 2** / **海外八源聚合 8** / Vultr 亚太 5·欧洲 7·北美 6 / **DataPacket 东京 1·欧洲 9·北美 7 / 10GB 档 5 / LibreSpeed 11 / 海外镜像 13 / 海外软件分发 9 / 海外公开数据 4** |
 | 上传 | **LibreSpeed 11** / Cloudflare `__up` / 本机 sink |
 | 冷门线路 | **拉美 2（圣保罗、墨西哥城）/ 中东非 2（特拉维夫、约翰内斯堡）** —— 需手动选择才启用 |
+
+### 2026-12-07 全量健康扫描 + 新源扩充
+
+**方法**：对清单全部 189 条端点做单线程、Range GET、两轮探测（`tools/probe_sources.py --repeat 2`），
+再对候选新源做同样两轮探测，≥1GB 的大文件另抽 25% / 60% / 90% 三个偏移验 Range。
+扫描脚本与结果留在工作区 `tools/`（`probe_full_20261207.*`、`probe_new_20261207.*`、`probe_vultr100_20261207.*`）。
+
+**发现的失效与退化（4 类）**
+
+| 问题 | 证据 | 处理 |
+|---|---|---|
+| Vultr 22 条 1GB 档全部不可用 | 首请求 206，**随后一律 503**（nginx 限流页），间隔 10 分钟后重试仍 503；100MB 档 4 流并发与连续请求均 206 | 5 个 Vultr 组（亚太 5 / 欧洲 7 / 北美 6 / 拉美 2 / 中东非 2）全部改 100MB 档，26 个节点逐一复验通过 |
+| `download.docker.com` 不可达 | 4 次连接被重置、6 次直接无解析结果；同期 `awscli.amazonaws.com` 正常且响应头带 `X-Amz-Cf-Id` | `intl-cloudfront` 与 `intl-multi` 换成 AWS CLI 官方包（73MB，CloudFront） |
+| 网易逆水寒 403 | `nsh.gdl.netease.com` 两轮均 403 | 删除 `cn-netease` 组；网易覆盖保留在 `cn-game-big`（`d90.gdl.netease.com`） |
+| 华为云 pypi 路径忽略 Range | 回 200 全量（`Content-Length: 899735500`），没有 `Content-Range` | `cn-mirror` 换成阿里云 pypi 的同一文件（206，25%/60%/90% 偏移均正常） |
+
+Vultr 那条是这轮最重要的发现：**它不是「源挂了」，而是限流**。1GB 档对同一出口 IP 有冷却，
+首请求成功、后续全部 503，而引擎会对同一 URL 开多流并断流重连 —— 也就是说这 22 条在真实测速里
+几乎必然大面积失败，且现象会被误读成「海外源不稳定」。只看单次探活会把它判成健康的。
+
+**新增 24 条（全部两轮 206）**
+
+| 组 | 新增 | 说明 |
+|---|---|---|
+| `cn-mirror` 6 → 11 | 腾讯云 docker-ce 27.3.1、阿里云 docker-ce 27.3.1、华为云 nodejs 22.22.2、阿里云 nodejs v22.11.0、网易 Ubuntu 24.04.5（3.9GB） | 补齐国内镜像站的 docker / nodejs 目录；网易 ISO 已验大偏移 |
+| `intl-google` 1 → 3 | Chrome 独立安装包 164MB、Android 命令行工具 140MB | 同为 `dl.google.com`，境内可达且支持 Range |
+| `intl-mirror` 7 → 13 | Alpine 3.21 extended、Debian 13.8 DVD、FreeBSD 15.1 disc1、Ubuntu 云镜像、RWTH Aachen 与 OSUOSL 的 Ubuntu 24.04.5 | ≥3.7GB 的四个镜像均验过 25%/60%/90% 偏移 |
+| `intl-dist` 6 → 9 | R 4.4.2、Node Linux 包、Zoom 安装包 | 分属 CRAN / Cloudflare / Zoom 自有 CDN |
+| 新组 `intl-akamai` | VirtualBox 7.1.4（110MB） | 清单里唯一的 Akamai 源（`Server: AkamaiNetStorage`） |
+| 新组 `intl-cloudflare-edge` | Blender 4.2（331MB） | Cloudflare 边缘（带 `CF-RAY`），与忽略 Range 的 `speed.cloudflare.com` 区分开 |
+| 新组 `intl-microsoft` | VS Code `latest` 别名（滚动地址）、.NET SDK 9.0.100 | VS Code 用 `latest` 而非固定版本号，**不会随发版失效**；302 落到微软自有 CDN |
+
+**探测过但未收录**
+
+| 候选 | 结果 |
+|---|---|
+| 清华 / 中科大 / 北外 / 南大 / 浙大镜像 | 403（教育网镜像对本出口直接拒绝） |
+| LibreOffice 26.8.3 | 302 跳镜像后 403 |
+| openSUSE Leap 15.6 DVD、搜狐 docker-ce | 404（路径不存在） |
+| Discord、GitHub Release 资产 | 超时 / 响应头未收全即关闭，不稳定 |
+| 搜狐 debian-cd DVD | 健康但只有 0.02 MB/s，等于不可用 |
+| umu.se Ubuntu | 302 最终落到 `saimei.ftp.acc.umu.se`，与 Debian DVD 是同一台机器，避免重复计量故不收 |
+
+**兜底清单同步**：`src/presets.go` 里同样那条失效的 docker 源已换成 AWS CLI
+（`intl-cloudfront` 与 `intl-multi`）。新增组**没有**同步进兜底清单 —— 兜底只保留 19 个最稳的组，
+云端拉不到时宁可少几个组，也不要在断网场景里塞进未验证的源。兜底改动要随版本发布才生效。
 
 ### 2026-12-03 按出海落地成本整理冷门线路
 
