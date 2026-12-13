@@ -1,12 +1,12 @@
 {
   "format": "FNS_CLOUD_SOURCES",
   "version": 1,
-  "rev": "2026-12-07.1",
+  "rev": "2026-12-13.1",
   "ttlSec": 21600,
-  "issuedAt": 1796624369,
+  "issuedAt": 1797158523,
   "minAppVersion": "1.6.0-alpha",
   "mode": "replace",
-  "notice": "公共测速源，2026-12-07 全量健康扫描 + 新源扩充：Vultr 22 条 1GB 档因出口 IP 冷却（首请求 206、随后 503）改 100MB 档；docker.com 境内不可达换成 AWS CLI；网易逆水寒 403 已删；新增 24 条经两轮 Range 探测与大偏移验证的源",
+  "notice": "公共测速源，2026-12-13 例行体检：208 条端点全量健康检查，仅 1 条占位符（up-sink）按预期不可达；cn-extra 与 cn-tencent 重复的王者荣耀已去重",
   "profiles": [
     {
       "id": "cn-tencent",
@@ -542,9 +542,8 @@
     },
     {
       "id": "cn-extra",
-      "name": "国内大文件补充 · 3源",
+      "name": "国内大文件补充 · 2源",
       "downloadUrls": [
-        "https://dlied4.myapp.com/myapp/1104466820/cos.release-40109/10040714_com.tencent.tmgp.sgame_a2480356_8.2.1.9_F0BvnI.apk",
         "https://wirelesscdn-download.xuexi.cn/publish/xuexi_android/latest/xuexi_android_10002068.apk",
         "http://updates-http.cdn-apple.com/2019WinterFCS/fullrestores/041-39257/32129B6C-292C-11E9-9E72-4511412B0A59/iPhone_4.7_12.1.4_16D57_Restore.ipsw"
       ],
@@ -552,7 +551,7 @@
       "downloadEndpoints": [],
       "uploadEndpoints": [],
       "group": "国内",
-      "desc": "王者荣耀安装包 1968MB（腾讯 Lego CDN，自适应线路）、学习强国 APK 266MB（阿里 CDN，latest/ 路径不随版本变）、Apple IPSW 2975MB（金山/Akamai，http 明文）。",
+      "desc": "学习强国 APK 266MB（阿里 CDN，latest/ 路径不随版本变）、Apple IPSW 2975MB（金山/Akamai，http 明文）。王者荣耀那 1968MB 与 cn-tencent 同址，已去重，只在 cn-tencent 与聚合组里保留。",
       "mode": "down",
       "urlRotate": "sticky",
       "switchPolicy": "failover"
@@ -710,7 +709,7 @@
       "downloadEndpoints": [],
       "uploadEndpoints": [],
       "group": "上传",
-      "desc": "LibreSpeed 官方 servers.php 里的 Clouvider 6 节点 + Sharktech 5 节点，empty.php 语义就是「读完丢弃」，PUT/POST 都接受（实测各 200），不需要账号。官方要求后端接受 20MB POST，但实测 512KB 也正常。这是目前除自建 sink 外唯一成规模的上传目标",
+      "desc": "LibreSpeed 官方 servers.php：Clouvider 6 节点 + Sharktech 5 节点。empty.php 语义是「读完丢弃」，PUT/POST 都接受，无需账号；官方要求后端接受 20MB POST，实测 512KB 也可用。除自建 sink 外唯一成规模的上传目标。",
       "mode": "up",
       "urlRotate": "sticky",
       "switchPolicy": "failover"
