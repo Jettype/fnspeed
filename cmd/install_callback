@@ -3,6 +3,13 @@
 CMD_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$CMD_DIR/common"
 
+# 0. 运行目录：install_init 阶段 @appdata / @appconf 可能还没建好（home 甚至是指向
+#    未创建目录的软链），所以放到安装完成后再兜底。这里只补目录、不建 home 软链 ——
+#    软链由 fnOS 维护，对悬空软链 mkdir 会失败，1.7.0 就是这样被商店拒的。
+mkdir -p "$VAR" "$ETC" 2>/dev/null
+[ -d "$VAR" ] || log "警告：运行数据目录不存在（$VAR），将由系统或首次启动补齐"
+[ -d "$ETC" ] || log "警告：配置目录不存在（$ETC），将由系统或首次启动补齐"
+
 # 1. 可执行权限（app.tgz 解压后可能丢掉 x 位）
 #    这里必须失败即报：没有二进制的包「装上了也起不来」，而用户只会看到一个空弹窗。
 if [ ! -f "$BIN" ]; then
