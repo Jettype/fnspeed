@@ -32,13 +32,17 @@ type App struct {
 	// 两个设备同时点「开始」时都能通过判空，于是同时跑起两个引擎：
 	// 共享同一份 stats（字节数翻倍、平均值虚高），而 a.engine 只记得后一个，
 	// 前一个再也停不掉。
-	startMu    sync.Mutex
-	engine     *Engine
-	stats      *Stats
-	cfg        *Config
-	store      *Store
-	settings   *SettingsStore
-	cloud      *CloudManager
+	startMu  sync.Mutex
+	engine   *Engine
+	stats    *Stats
+	cfg      *Config
+	store    *Store
+	settings *SettingsStore
+	cloud    *CloudManager
+	// schedules / scheduler 是 1.7.2 的定时压测。由 main 注入；
+	// 换进测试时允许不注入，相关接口会回 503 而不是 panic。
+	schedules  *ScheduleStore
+	scheduler  *Scheduler
 	note       string
 	lastReason string
 	lastURLs   []URLOut
@@ -123,6 +127,8 @@ func (a *App) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/hits", a.handleHits)
 	mux.HandleFunc("/api/cloud", a.handleCloud)
 	mux.HandleFunc("/api/cloud/refresh", a.handleCloudRefresh)
+	mux.HandleFunc("/api/schedules", a.handleSchedules)
+	mux.HandleFunc("/api/schedules/toggle", a.handleScheduleToggle)
 }
 
 // handleCloud 返回云配置现状。GET /api/cloud
@@ -167,6 +173,156 @@ func (a *App) handleCloudRefresh(w http.ResponseWriter, r *http.Request) {
 		out["error"] = err.Error()
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// ---------------------------------------------------------------------------
+// 定时压测
+// ---------------------------------------------------------------------------
+
+// handleSchedules 是定时任务的唯一读写入口。
+//
+//	GET    /api/schedules              → { items, now, path, schedulerActive }
+//	POST   /api/schedules              → 按 id 建/改；返回 saved + 全量列表
+//	DELETE /api/schedules?id=sch_xxx   → 删除
+//
+// 与 /api/profiles 一样「先落盘再回读」：前端不做本地乐观更新，
+// 排期（nextRun）以服务端算出的那份为准。
+func (a *App) handleSchedules(w http.ResponseWriter, r *http.Request) {
+	if a.schedules == nil {
+		writeErr(w, http.StatusServiceUnavailable, "定时任务不可用：数据目录未就绪")
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		writeJSON(w, http.StatusOK, a.schedulesPayload())
+
+	case http.MethodPost:
+		raw, err := readAllLimited(r, maxSmallBody)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		var in Schedule
+		if err := json.Unmarshal(raw, &in); err != nil {
+			writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON，或 startAt 不是 RFC3339 时间")
+			return
+		}
+		// enabled 缺省 = 新建时启用 / 更新时保持原状；显式 false 才真的停用。
+		var probe map[string]json.RawMessage
+		hasEnabled := false
+		if json.Unmarshal(raw, &probe) == nil {
+			_, hasEnabled = probe["enabled"]
+		}
+		if msg := a.scheduleProfileError(in.ProfileID); msg != "" {
+			writeErr(w, http.StatusBadRequest, msg)
+			return
+		}
+		saved, err := a.schedules.Upsert(in, hasEnabled)
+		if err != nil {
+			writeErr(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		out := a.schedulesPayload()
+		out["saved"] = saved
+		writeJSON(w, http.StatusOK, out)
+
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		if id == "" {
+			writeErr(w, http.StatusBadRequest, "缺少 id")
+			return
+		}
+		removed, err := a.schedules.Delete(id)
+		if err != nil {
+			writeErr(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if !removed {
+			writeErr(w, http.StatusNotFound, "任务不存在")
+			return
+		}
+		out := a.schedulesPayload()
+		out["removed"] = true
+		writeJSON(w, http.StatusOK, out)
+
+	default:
+		writeErr(w, http.StatusMethodNotAllowed, "只接受 GET/POST/DELETE")
+	}
+}
+
+// handleScheduleToggle 启停单个任务：POST /api/schedules/toggle {"id":"...","enabled":true}
+// 与「编辑时改 enabled」分开，是为了让列表上的开关只做一件事，
+// 不会因为表单里其它字段没填全而失败。
+func (a *App) handleScheduleToggle(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeErr(w, http.StatusMethodNotAllowed, "只接受 POST")
+		return
+	}
+	if a.schedules == nil {
+		writeErr(w, http.StatusServiceUnavailable, "定时任务不可用：数据目录未就绪")
+		return
+	}
+	raw, err := readAllLimited(r, maxSmallBody)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var req struct {
+		ID      string `json:"id"`
+		Enabled bool   `json:"enabled"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
+		return
+	}
+	if req.ID == "" {
+		writeErr(w, http.StatusBadRequest, "缺少 id")
+		return
+	}
+	saved, err := a.schedules.SetEnabled(req.ID, req.Enabled)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	out := a.schedulesPayload()
+	out["saved"] = saved
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (a *App) schedulesPayload() map[string]any {
+	// 时区偏移一起下发：前端按浏览器本地时间显示，NAS 与浏览器时区不一致时
+	// 「下次执行」会看起来对不上，界面据此提示一句。
+	_, offsetSec := time.Now().Zone()
+	out := map[string]any{
+		"items":        a.schedules.List(),
+		"now":          time.Now(),
+		"nowOffsetMin": offsetSec / 60,
+		"path":         a.schedules.Path(),
+	}
+	if a.scheduler != nil {
+		out["schedulerActive"] = a.scheduler.Active()
+	}
+	return out
+}
+
+// scheduleProfileError 只校验「引用的配置集还在不在」。
+// 端点是否可用留到触发时判：配置集可以被改、被删，任务定义不该跟着失效。
+func (a *App) scheduleProfileError(id string) string {
+	if id == "" {
+		return ""
+	}
+	a.mu.Lock()
+	cfg := a.cfg
+	a.mu.Unlock()
+	if cfg == nil {
+		return ""
+	}
+	for _, p := range cfg.Profiles {
+		if p.ID == id {
+			return ""
+		}
+	}
+	return fmt.Sprintf("配置集 %s 不存在，请重新选择", id)
 }
 
 // handleRestorePresets 把内置测速源合并回配置（用户自建配置保留）。
@@ -249,6 +405,30 @@ func (a *App) snapshot(limit int) Snapshot {
 	return snap
 }
 
+// EngineRunning 报告是否有任务在跑。调度器据此决定「跳过本次」而不是打断用户。
+func (a *App) EngineRunning() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.engine != nil
+}
+
+// HasProfile 报告配置集是否还在。定时任务到点时用它给出「配置集已不存在」
+// 这种能看懂的原因，而不是让引擎报「没有可用的端点」。
+func (a *App) HasProfile(id string) bool {
+	a.mu.Lock()
+	cfg := a.cfg
+	a.mu.Unlock()
+	if cfg == nil {
+		return false
+	}
+	for _, p := range cfg.Profiles {
+		if p.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
@@ -302,7 +482,10 @@ func (a *App) handleStream(w http.ResponseWriter, r *http.Request) {
 }
 
 type startReq struct {
-	ProfileID    string   `json:"profileId"`
+	ProfileID string `json:"profileId"`
+	// Authorized 是 1.7.x 及更早前端「目标为自有或已获授权资源」的勾选结果。
+	// 1.7.2 起它不再是启动前置条件：字段保留只为兼容旧前端，服务端直接忽略。
+	// 「仅测自有或已获授权的链路」这条用途边界改由界面常驻提示声明（不做拦截）。
 	Authorized   bool     `json:"authorized"`
 	Concurrency  int      `json:"concurrency"`
 	DurationSec  int      `json:"durationSec"`
@@ -312,15 +495,21 @@ type startReq struct {
 	UploadURLs   []string `json:"uploadUrls"`
 }
 
+// apiErr 是启动链路的业务错误，带 HTTP 状态码。
+// 手动请求要回状态码，定时任务要记一条执行结果 —— 两种处置都依赖这个码，
+// 所以在 startTask 里只返回错误，不直接写响应。
+type apiErr struct {
+	code int
+	msg  string
+}
+
+func (e *apiErr) Error() string { return e.msg }
+
 func (a *App) handleStart(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeErr(w, http.StatusMethodNotAllowed, "只接受 POST")
 		return
 	}
-	// 串行化「判空 → 建引擎 → 置位」，避免两个并发请求各自起一个引擎。
-	a.startMu.Lock()
-	defer a.startMu.Unlock()
-
 	var req startReq
 	body, err := readAllLimited(r, maxConfigBody)
 	if err != nil {
@@ -331,43 +520,52 @@ func (a *App) handleStart(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "请求体不是合法 JSON")
 		return
 	}
-	if !req.Authorized {
-		writeErr(w, http.StatusForbidden, "需要先勾选「目标为自有或已授权资源」")
+	maxStreams, aerr := a.startTask(req, nil)
+	if aerr != nil {
+		writeErr(w, aerr.code, aerr.msg)
 		return
 	}
+	writeJSON(w, http.StatusOK, map[string]any{"started": true, "streams": initialStreams, "maxStreams": maxStreams})
+}
+
+// startTask 是「开始一次压测」的唯一实现：手动（POST /api/start）与定时任务共用。
+//
+// 参数优先级与 1.7.x 一致：全局设置打底，req 里非零的并发/时长/流量上限覆盖它。
+// 成功后返回生效的并发上限；onDone 在引擎收尾后调用（可为 nil），
+// 定时任务用它把这次执行的结果落盘。
+func (a *App) startTask(req startReq, onDone func(Snapshot, error)) (int, *apiErr) {
+	// 串行化「判空 → 建引擎 → 置位」，避免两个并发请求各自起一个引擎。
+	a.startMu.Lock()
+	defer a.startMu.Unlock()
+
 	if len(req.DownloadURLs) > maxEndpoints || len(req.UploadURLs) > maxEndpoints {
-		writeErr(w, http.StatusBadRequest,
+		return 0, &apiErr{http.StatusBadRequest,
 			fmt.Sprintf("单次任务的端点上限是 %d 条（当前下载 %d / 上传 %d）",
-				maxEndpoints, len(req.DownloadURLs), len(req.UploadURLs)))
-		return
+				maxEndpoints, len(req.DownloadURLs), len(req.UploadURLs))}
 	}
 
 	a.mu.Lock()
-	if a.engine != nil {
-		a.mu.Unlock()
-		writeErr(w, http.StatusConflict, "已有任务在运行，请先停止")
-		return
-	}
+	busy := a.engine != nil
 	a.mu.Unlock()
+	if busy {
+		return 0, &apiErr{http.StatusConflict, "已有任务在运行，请先停止"}
+	}
 
 	p := a.buildProfile(req)
 	// 前端在端点已落盘时会省略 downloadUrls/uploadUrls（只传 profileId），
 	// 所以上面那条只校验显式传入 URL 的检查挡不住配置集里的超限端点。这里按
 	// 最终生效的端点总数再兜一次。
 	if n := len(p.DownloadEndpoints) + len(p.UploadEndpoints); n > maxEndpoints {
-		writeErr(w, http.StatusBadRequest,
-			fmt.Sprintf("单次任务的端点上限是 %d 条（当前 %d 条）", maxEndpoints, n))
-		return
+		return 0, &apiErr{http.StatusBadRequest,
+			fmt.Sprintf("单次任务的端点上限是 %d 条（当前 %d 条）", maxEndpoints, n)}
 	}
 	if len(p.DownloadEndpoints) == 0 && len(p.UploadEndpoints) == 0 {
-		writeErr(w, http.StatusBadRequest, "没有可用的端点，请先填入目标 URL")
-		return
+		return 0, &apiErr{http.StatusBadRequest, "没有可用的端点，请先填入目标 URL"}
 	}
 	// scheme / 主机名不合法就别进引擎：file:// 与 gopher:// 会让 http.Client 报
 	// 「unsupported protocol scheme」，上传那条路更糟 —— 它自己拼 socket，会当成 :80 去连。
 	if bad, why := firstBadEndpoint(p); bad != "" {
-		writeErr(w, http.StatusBadRequest, fmt.Sprintf("端点地址不合法：%s（%s）", bad, why))
-		return
+		return 0, &apiErr{http.StatusBadRequest, fmt.Sprintf("端点地址不合法：%s（%s）", bad, why)}
 	}
 
 	a.stats.Reset()
@@ -426,9 +624,14 @@ func (a *App) handleStart(w http.ResponseWriter, r *http.Request) {
 			a.lastRes = eng.ResSnapshot()
 		}
 		a.mu.Unlock()
+
+		if onDone != nil {
+			// Wait 之后 Stats 已 Finalize：这里的平均值与总量就是本次定格的数。
+			onDone(a.stats.Snapshot(1, eng.StopReason(), nil), nil)
+		}
 	}()
 
-	writeJSON(w, http.StatusOK, map[string]any{"started": true, "streams": initialStreams, "maxStreams": p.Concurrency})
+	return p.Concurrency, nil
 }
 
 func (a *App) buildProfile(req startReq) *Profile {

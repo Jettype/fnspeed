@@ -53,6 +53,9 @@ func main() {
 
 	store := NewStore(*etcDir)
 	settings := NewSettingsStore(*etcDir)
+	// 定时任务按 fnOS 分工拆两处：定义进 etc/schedules.json（应用配置），
+	// 排期与执行记录进 var/schedule-state.json（运行数据）。都不进配置集导出。
+	schedules := NewScheduleStore(*etcDir, *dataDir)
 
 	// 云配置要在 EnsureSeeded 之前读一次缓存：这样首次启动时默认区
 	// 直接就是「云端清单」，界面第一帧看到的就是最新源。
@@ -77,6 +80,9 @@ func main() {
 
 	app := NewApp(store, settings, cloud)
 	cloud.SetOnChange(app.onCloudChange)
+	app.schedules = schedules
+	sched := NewScheduler(app, schedules)
+	app.scheduler = sched
 
 	log.Printf("全局参数：并发 %d / 时长 %ds（etc/settings.json）", settings.Get().Concurrency, settings.Get().DurationSec)
 	cfg, seeded, note, err := store.EnsureSeeded()
@@ -95,6 +101,10 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	cloud.Start(ctx)
+	if n := len(schedules.List()); n > 0 {
+		log.Printf("定时任务 %d 个（定义 %s，状态 %s）", n, schedules.Path(), schedules.StatePath())
+	}
+	sched.Start()
 
 	mux := http.NewServeMux()
 	app.Register(mux)
@@ -167,6 +177,8 @@ func main() {
 	<-sig
 
 	log.Println("收到退出信号，停止任务")
+	// 先停调度器：否则退出瞬间到点的任务还会再起一局。
+	sched.Close()
 	app.mu.Lock()
 	if app.engine != nil {
 		app.engine.Stop("服务退出")

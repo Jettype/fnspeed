@@ -330,7 +330,9 @@ atomic 自增，1Gbps 下约 1500 次/秒，可以忽略。真正能左右占用
 
 ## 10. 安全边界
 
-- 启动前必须勾选「目标为自有或已授权资源」，后端同样校验，不只是前端
+- 用途边界以界面常驻提示声明（1.7.2 起不再要求每次勾选「目标为自有或已获授权资源」，
+  定时任务需要无人值守启动；`/api/start` 也不再据此回 403）。端点准入校验、并发与时长
+  的硬上限照旧生效
 - 并发硬上限 64，时长硬上限 24h，在 `normalizeProfile` 里钳制，前端改不掉
 - 出厂兜底 18 组预设（国内 6 / 海外 10 / 上传 2），全部是公开可访问的大文件，不涉及私有资源；
   其中 `up-sink` 是用户自建接收端（需自己改 IP），不计入公开源。1.6.0 起默认区由云端清单决定
@@ -338,3 +340,41 @@ atomic 自增，1Gbps 下约 1500 次/秒，可以忽略。真正能左右占用
   逐级回落；`builtin.json` 始终保留出厂内容，是最后一级
 - sink 的 `/dl` 校验 token，单请求上限默认 50GB，防止被当成公开流量源
 - sink 未设 token 时启动会打印警告
+
+## 11. 定时压测
+
+**目标**：把「手动点开始」变成可排期的任务，且不引入第二套跑法。手动与定时必须共用
+同一条启动链路 —— 否则两边对「时长上限」「并发覆盖」「端点校验」的解释迟早分叉。
+
+**单一入口**：`App.startTask(req startReq, onDone func(Snapshot, error))` 是唯一实现。
+`handleStart` 只负责解析请求与写响应；调度器把任务参数翻译成同一个 `startReq`
+（`Concurrency` / `DurationSec` / `BytesLimit` 非零才覆盖全局设置）。`onDone` 在引擎
+`Wait()` 之后调用，此时 `Stats` 已 `Finalize`，拿到的是定格的本次平均与总量。
+
+**状态机**：
+
+| 状态 | 含义 | 写入点 |
+|---|---|---|
+| `running` | 正在执行 | `BeginRun`（起引擎之前） |
+| `done` | 跑完且有流量 | `onDone` |
+| `failed` | 一个字节都没跑成，或启动被拒 | `onDone` / `startTask` 返回错误 |
+| `stopped` | 用户中途停止，或服务退出 | `onDone` |
+| `skipped` | 到点时已有任务在运行（不打断、不排队） | `MarkSkipped` |
+| `missed` | 到点后超过 10 分钟才被看到（NAS 休眠） | `MarkSkipped` |
+| `interrupted` | 进程在该次执行中途退出 | 启动加载时改写 |
+
+**排期不变量**：`BeginRun` 先把 `nextRun` 推到下一次并落盘，再起引擎。因此「执行中崩溃
+→ 重启」不会把同一时刻再跑一遍；崩溃期间错过的时刻由 `Due` 在启动首帧看到，超过宽限
+窗口只记一次 `missed`，不补跑 —— 否则一次停电会在开机瞬间把攒下的任务连着跑满。
+单次任务执行后自动停用并清空 `nextRun`。
+
+**重复规则**：`once` 用 `startAt` 原值；`daily` 每天同一「几点几分」；`weekly` 按
+`weekdays`（1=周一 … 7=周日，空则取 `startAt` 的星期）。`startAt` 统一转成本地时区后
+只保留时与分。
+
+**落盘与接口**：按 fnOS 分工拆两处 —— `etc/schedules.json` 放用户定义
+（`format = FNSPEED_SCHEDULE`），`var/schedule-state.json` 放 `nextRun` 与执行记录
+（`format = FNSPEED_SCHEDULE_STATE`），两边按任务 id 关联、读回时状态覆盖定义。
+最多 32 个任务、每任务保留最近 20 条记录。接口是 `GET/POST/DELETE /api/schedules` 与
+`POST /api/schedules/toggle`。`nextRun` 一律服务端重算（客户端传了也被覆盖）；`enabled`
+缺省时新建默认启用、更新保持原值，这样「显式停用」不会被一次编辑悄悄改回来。
