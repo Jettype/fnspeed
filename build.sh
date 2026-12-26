@@ -27,7 +27,7 @@
 set -euo pipefail
 
 APP="fnspeed"
-VER="1.7.2"
+VER="1.7.3"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SRC="$ROOT/src"
 SINK="$ROOT/sink"

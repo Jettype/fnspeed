@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -41,8 +42,10 @@ type App struct {
 	cloud    *CloudManager
 	// schedules / scheduler 是 1.7.2 的定时压测。由 main 注入；
 	// 换进测试时允许不注入，相关接口会回 503 而不是 panic。
-	schedules  *ScheduleStore
-	scheduler  *Scheduler
+	schedules *ScheduleStore
+	scheduler *Scheduler
+	// natBusy 保证同一时刻只跑一次 NAT 探测。
+	natBusy    atomic.Bool
 	note       string
 	lastReason string
 	lastURLs   []URLOut
@@ -129,6 +132,10 @@ func (a *App) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/api/cloud/refresh", a.handleCloudRefresh)
 	mux.HandleFunc("/api/schedules", a.handleSchedules)
 	mux.HandleFunc("/api/schedules/toggle", a.handleScheduleToggle)
+	mux.HandleFunc("/api/nat", a.handleNAT)
+	mux.HandleFunc("/api/local/ping", a.handleLocalPing)
+	mux.HandleFunc("/api/local/down", a.handleLocalDown)
+	mux.HandleFunc("/api/local/up", a.handleLocalUp)
 }
 
 // handleCloud 返回云配置现状。GET /api/cloud

@@ -6,6 +6,72 @@
 设计与实现细节见 [docs/DESIGN.md](docs/DESIGN.md)。云配置的接口与数据格式见
 [docs/CLOUD.md](docs/CLOUD.md)。
 
+## 1.7.3 — 2026-12-27
+
+新增「检测」页（`src/nat.go`、`src/localtest.go`、`web/src/views/NetTestView.jsx`）与对应接口。
+
+**NAT 检测**：`GET /api/nat` 下发内置常用公开 STUN 服务器列表（小米 / Nextcloud / Hot-Chilli /
+Cloudflare / Google / 哔哩哔哩），`POST /api/nat` 只接受名单内服务器；纯 Go STUN 客户端
+（RFC 5389 / RFC 5780），不监听端口、不需要 root。结果展示 `NAT 类型`（NAT0 无 NAT /
+NAT1 全锥形 / NAT2 地址受限锥形 / NAT3 端口受限锥形 / NAT4 对称）、`映射行为`、`过滤行为`、
+`RFC 3489`（NAT 类型）、`RFC 5780`（映射 / 过滤行为）与出口地址；过滤行为未知时显示
+「锥形（未细分）」。检测页顶部固定提示「本页面仅供参考」。
+
+**到本机测速**：`GET /api/local/ping`、`GET /api/local/down?bytes=N`（不可压缩随机流，
+`no-store`、`X-Accel-Buffering: no`）、`POST /api/local/up`（读后丢弃，单次上限 2 GiB）；
+三个端点要求 `X-FnSpeed-Local: 1`，引擎运行中返回 409；前端 4 路并发测下行 / 上行，
+10 次小包测延迟 / 抖动 / 丢包，上传块遇 413 自动减半，不落盘。
+
+**合规**：只监听 127.0.0.1、经 fnOS 统一网关访问、`checkport=false`、不声明 `service_port`、
+不监听公网端口、不做端口转发；本次新增外联为 NAT 检测向所选公共 STUN 服务器发送 UDP 探测包。
+
+## 1.7.2-5 — 2026-12-27
+
+NAT 结果里的 `RFC 标准：RFC 3489 / RFC 5780` 拆成两条直接对应结果的显示：
+`RFC 3489` → NAT 类型，`RFC 5780` → `映射行为 / 过滤行为`。
+
+## 1.7.2-4 — 2026-12-27
+
+**检测页**：移除「内网测速」面板与复制链接入口，只保留 NAT 检测与到本机测速。NAT 类型改为
+`NAT0 无 NAT` / `NAT1 全锥形` / `NAT2 地址受限锥形` / `NAT3 端口受限锥形` / `NAT4 对称`，
+过滤行为未知时显示「锥形（未细分）」；结果新增 `RFC 标准：RFC 3489 / RFC 5780` 一行。
+
+## 1.7.2-3 — 2026-12-27
+
+检测页固定提示「本页面仅供参考」放大字号（`--fs-xl` / 600，墨色）。
+
+## 1.7.2-2 — 2026-12-27
+
+**检测页**：顶部固定提示「本页面仅供参考」。NAT 的 STUN 服务器改为内置常用公开列表下拉选择
+（小米 / Nextcloud / Hot-Chilli / Cloudflare / Google / 哔哩哔哩），`GET /api/nat` 下发名单，
+`POST /api/nat` 只接受名单内服务器（不再接受手填地址）。
+
+**内网测速**：按飞牛开发者文档与上架规则不新开监听端口（服务仍只绑 `127.0.0.1` + 统一网关），
+改为在检测页给出经网关访问的测速页地址（带 `?tab=nettest` 直达检测页）与复制按钮；同一内网的
+其它设备打开该地址后，用「到本机测速」完成客户端到本机的测速。移除原 NAS → 内网目标地址的
+输入面板。
+
+**前端入口**：`store.js` 支持 `?tab=<id>` 直达对应标签页。
+
+## 1.7.2-1 — 2026-12-27
+
+新增「检测」面板（NAT 检测 / 到本机测速 / 内网测速）。
+
+**NAT 检测**（`src/nat.go`，纯 Go STUN，无第三方依赖）：同一本地端口向 STUN 服务器发
+Binding 并比较映射，识别是否在 NAT 后、映射行为（端无关 / 地址相关 / 地址端口相关）与
+过滤行为（需服务器支持 CHANGE-REQUEST，拿不到就不猜）；返回 NAT 类型与出口地址。
+新增 `POST /api/nat`；`natBusy` 防重入、引擎运行中拒绝；STUN 服务器可自填（`host:port`）。
+
+**到本机测速**（`src/localtest.go`）：`GET /api/local/ping`、`GET /api/local/down?bytes=`
+（不可压缩随机流，`X-Accel-Buffering: no`、`no-store`）、`POST /api/local/up`（读后丢弃，
+单次上限 2 GiB）。三个端点要求 `X-FnSpeed-Local: 1`，引擎运行中返回 409；不新增监听端口、
+不落盘。前端 4 路并发测下行 / 上行、10 次小包测延迟 / 抖动 / 丢包，上传块遇 413 自动减半。
+
+**内网测速**：复用 `App.startTask`，传 `profileId=__lan__` 与内网下载 / 上传地址生成临时
+配置集（不进 `user.json`），时长与并发沿用设置页；延迟 / 丢包来自引擎探针。
+
+**界面**：`TABS` 新增「检测」（`NetTestView`），三块面板只保留标签、输入框、按钮与读数。
+
 ## 1.7.2 — 2026-12-15
 
 定时压测 + 去掉启动前的授权勾选。手动与定时共用同一条启动链路（`App.startTask`），
