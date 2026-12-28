@@ -12,7 +12,7 @@ https://raw.githubusercontent.com/Jettype/fnspeed/main/cloud/sources.json
 ```
 
 填进侧栏「云端源」即可（命令行是 `POST /api/settings` 的 `cloudEndpoint`）。
-现在 50 个配置集 / 207 条端点（`rev` = 2026-12-13.1）。**标了速度的都是用 fnspeed 自己真跑出来的**
+现在 50 个配置集 / 206 条端点（`rev` = 2026-12-28.1）。**标了速度的都是用 fnspeed 自己真跑出来的**
 （并发 2–8、8–10 秒，测试环境出口带宽明显高于表里所有峰值），不是探活就算过。
 **速度只写在本文件里，不进配置集的 `desc`** —— `desc` 会直接显示在应用里，写死一个数字会被当成承诺，
 换个时段、换个出口就是另一回事，反而误导人。`desc` 只写：文件是什么、多大、哪个 CDN、失效风险、怎么重取。
@@ -25,7 +25,7 @@ https://raw.githubusercontent.com/Jettype/fnspeed/main/cloud/sources.json
 | 分组 | 内容 |
 |---|---|
 | 国内 | 腾讯 4 / 阿里 6 / 迅雷 2 / 苹果 1 / 鹰角 1 / 十四源聚合 14 / **百度 3** / 其他厂商 2 / **移动 7 / 联通 6 / 电信 6** / **办公影音 6 / 开源镜像 11 / 游戏大分卷 2** / 微软 2 · B站 5 · 字节 1 / **米哈游 6 · 库洛 2 · 完美 1** / 大文件补充 2 |
-| 国外 | Cloudflare / OVH / Vultr 单点 4 / Fastly · CloudFront · **Google 3** / **Akamai 1 · Cloudflare 边缘 1 · 微软 2** / **海外八源聚合 8** / Vultr 亚太 5·欧洲 7·北美 6 / **DataPacket 东京 1·欧洲 9·北美 7 / 10GB 档 5 / LibreSpeed 11 / 海外镜像 13 / 海外软件分发 9 / 海外公开数据 4** |
+| 国外 | Cloudflare / OVH / Vultr 单点 4 / Fastly · CloudFront · **Google 3** / **Akamai 1 · Cloudflare 边缘 1 · 微软 2** / **海外八源聚合 8** / Vultr 亚太 5·欧洲 7·北美 6 / **DataPacket 东京 1·欧洲 9·北美 7 / 10GB 档 5 / LibreSpeed 11 / 海外镜像 12 / 海外软件分发 9 / 海外公开数据 4** |
 | 上传 | **LibreSpeed 11** / Cloudflare `__up` / 本机 sink |
 | 冷门线路 | **拉美 2（圣保罗、墨西哥城）/ 中东非 2（特拉维夫、约翰内斯堡）** —— 需手动选择才启用 |
 
@@ -74,6 +74,26 @@ Vultr 那条是这轮最重要的发现：**它不是「源挂了」，而是限
 **兜底清单同步**：`src/presets.go` 里同样那条失效的 docker 源已换成 AWS CLI
 （`intl-cloudfront` 与 `intl-multi`）。新增组**没有**同步进兜底清单 —— 兜底只保留 19 个最稳的组，
 云端拉不到时宁可少几个组，也不要在断网场景里塞进未验证的源。兜底改动要随版本发布才生效。
+
+### 2026-12-28 例行体检
+
+207 条端点逐条 Range GET（并发 4；超时项单线程 15 秒复测 3 次）：
+
+| 端点 | 结果 | 处理 |
+|---|---|---|
+| `mirror-hk.koddos.net`（Ubuntu 24.04.5 香港镜像） | 并发超时；单线程 3 次 + curl 2 次均超时（≥21s 无响应），DNS 解析正常 | 从 `intl-mirror` 移除。同文件仍有官方 / 德国 RWTH / 美国 OSUOSL 三条，不再补第四个境外镜像 |
+| `hil.proof.ovh.us` / `vin.proof.ovh.us` | 并发下 10–12s 超时；单线程 3 次均 206（首字节 2.5–5.0s） | 保留，属并发抢占不是失效 |
+| `up-sink`（127.0.0.1 占位符） | 连接拒绝 | 预期，占位符需自行填 NAS 地址 |
+
+另按官网接口刷新百度（`cmsdata` 当前列表已不含网盘 PC 明文条目，但实测仍 206，保留）：
+
+| 改动 | 原地址 | 新地址 |
+|---|---|---|
+| 库库 AI 客户端 | `pkg-ant.baidu.com/.../KukuAI_1.15.0.101.exe` 172MB | `issuepcdn.baidupcs.com/.../KukuAI_1.22.0.101.exe` 173MB |
+| 网盘 Android | `issuecdn.baidupcs.com/.../BaiduNetdiskSetup_wap_share.apk` 189MB | `downpack.baidu.com/Baidunetdisk_AndroidPhone_1026962m.apk` 413MB（302 → 预签名 `downapp.baidu.com`） |
+
+百度组仍是 3 源，域名收敛为 issuepcdn ×2 + downpack ×1（原 issuecdn / pkg-ant 两条换到了官网当前版本）。
+米哈游经 `hyp-api` 复核：原神 5.5.0 / 星铁 4.4.0 / 绝区零 3.2.0，与清单一致，未动。
 
 ### 2026-12-13 例行体检
 

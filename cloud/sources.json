@@ -1,12 +1,12 @@
 {
   "format": "FNS_CLOUD_SOURCES",
   "version": 1,
-  "rev": "2026-12-13.1",
+  "rev": "2026-12-28.1",
   "ttlSec": 21600,
-  "issuedAt": 1797158523,
+  "issuedAt": 1798456181,
   "minAppVersion": "1.6.0-alpha",
   "mode": "replace",
-  "notice": "公共测速源，2026-12-13 例行体检：208 条端点全量健康检查，仅 1 条占位符（up-sink）按预期不可达；cn-extra 与 cn-tencent 重复的王者荣耀已去重",
+  "notice": "公共测速源，2026-12-28 例行体检：207 条端点全量健康检查，移除不可达的 KoDDoS 镜像，百度两条换到官网当前版本（库库 AI 1.22.0.101、Android 13.40.4）",
   "profiles": [
     {
       "id": "cn-tencent",
@@ -365,12 +365,12 @@
       "id": "cn-baidu",
       "name": "百度 · 3源",
       "group": "国内",
-      "desc": "网盘 PC 8.10.5.101 504MB、网盘 APK 189MB、库库 AI 172MB，分落 issuepcdn / issuecdn / pkg-ant 三个域名，单节点抖动不致整组归零。PC 版本号随发版失效，重取接口见 cloud/README.md。",
+      "desc": "网盘 PC 8.10.5.101 504MB、库库 AI 1.22.0.101 173MB 在 issuepcdn，网盘 Android 13.40.4 413MB 在 downpack（302 到预签名 downapp）。版本号随发版失效，重取接口见 cloud/README.md。",
       "mode": "down",
       "downloadUrls": [
         "https://issuepcdn.baidupcs.com/issue/netdisk/yunguanjia/BaiduNetdisk_8.10.5.101.exe",
-        "https://issuecdn.baidupcs.com/issue/netdisk/apk/BaiduNetdiskSetup_wap_share.apk",
-        "https://pkg-ant.baidu.com/issue/netdisk/PCGenFlowPro/1.15.0.101/KukuAI_1.15.0.101.exe"
+        "https://issuepcdn.baidupcs.com/issue/netdisk/PCGenFlowPro/1.22.0.101/KukuAI_1.22.0.101.exe",
+        "https://downpack.baidu.com/Baidunetdisk_AndroidPhone_1026962m.apk"
       ],
       "uploadUrls": [],
       "urlRotate": "sticky",
@@ -741,15 +741,14 @@
     },
     {
       "id": "intl-mirror",
-      "name": "海外镜像 · 13源",
+      "name": "海外镜像 · 12源",
       "group": "国外",
-      "desc": "Arch、维基 dump、Ubuntu 24.04.5（官方 / 香港 / 德国 / 美国四处）、Rocky 9、AlmaLinux 9、Debian 13.8 DVD、Alpine 3.21、FreeBSD 15.1、Ubuntu 云镜像。均支持 Range，≥3.7GB 的镜像已验 25%/60%/90% 偏移。",
+      "desc": "Arch、维基 dump、Ubuntu 24.04.5（官方 / 德国 / 美国三处）、Rocky 9、AlmaLinux 9、Debian 13.8 DVD、Alpine 3.21、FreeBSD 15.1、Ubuntu 云镜像。均支持 Range，≥3.7GB 的镜像已验 25%/60%/90% 偏移。",
       "mode": "down",
       "downloadUrls": [
         "https://mirror.rackspace.com/archlinux/iso/latest/archlinux-x86_64.iso",
         "https://dumps.wikimedia.org/enwiki/latest/enwiki-latest-pages-articles1.xml-p1p41242.bz2",
         "https://releases.ubuntu.com/24.04/ubuntu-24.04.5-live-server-amd64.iso",
-        "https://mirror-hk.koddos.net/ubuntu-releases/24.04/ubuntu-24.04.5-live-server-amd64.iso",
         "https://download.rockylinux.org/pub/rocky/9/isos/x86_64/Rocky-9-latest-x86_64-dvd.iso",
         "https://mirror.leaseweb.com/almalinux/9/isos/x86_64/AlmaLinux-9-latest-x86_64-dvd.iso",
         "https://ftp.gwdg.de/pub/linux/debian/debian-cd/current/amd64/iso-cd/debian-13.6.0-amd64-netinst.iso",
